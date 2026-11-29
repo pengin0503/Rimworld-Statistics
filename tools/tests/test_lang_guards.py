@@ -89,6 +89,20 @@ class SteamReadmeSyncTests(unittest.TestCase):
     def test_current_surfaces_pass(self) -> None:
         steam_sync.check(ROOT)
 
+    def test_empty_harmony_workshop_url_fails_with_value_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.copy_repo_surfaces(root)
+            path = root / "About/About.xml"
+            text = path.read_text(encoding="utf-8")
+            text = text.replace(
+                "<steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>",
+                "<steamWorkshopUrl />")
+            path.write_text(text, encoding="utf-8")
+            # An empty element has .text == None; the guard must report a ValueError, not raise TypeError.
+            with self.assertRaisesRegex(ValueError, "About.xml must declare"):
+                steam_sync.check(root)
+
     def test_dropped_steam_metric_count_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

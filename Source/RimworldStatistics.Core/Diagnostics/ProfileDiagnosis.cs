@@ -195,6 +195,13 @@ public static class ProfileDiagnosis
             var descriptor = descriptors![i];
             if (descriptor is null)
                 continue;
+            // Like ProfileMutations, guard before touching StableKey. Damaged JSON can put null into the
+            // non-nullable key fields; skip only descriptors that cannot form a key so the remaining ones
+            // still explain their stored mod.* metrics. A new finding code for these is deliberately not
+            // added: diagnosis stays tolerant of malformed items instead of growing a new vocabulary.
+            if (string.IsNullOrEmpty(descriptor.OwnerPackageId) || string.IsNullOrEmpty(descriptor.FamilyId)
+                || string.IsNullOrEmpty(descriptor.MetricName))
+                continue;
             (descriptorKeys ??= new(StringComparer.Ordinal)).Add(descriptor.StableKey);
             if (installed is not null && descriptor.OwnerPackageId is { Length: > 0 } owner && !installed.Contains(owner))
             {
