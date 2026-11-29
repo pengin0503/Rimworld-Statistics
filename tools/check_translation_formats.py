@@ -77,6 +77,9 @@ def check(languages: Path) -> None:
             extra = sorted(defs.keys() - reference_defs.keys())
             raise ValueError(f"{name} DefInjected: missing {missing}, extra {extra}")
         for key, value in defs.items():
+            # DefInjected strings can carry {N} placeholders too; the English entry is the contract.
+            if Counter(PLACEHOLDER.findall(value)) != Counter(PLACEHOLDER.findall(reference_defs[key])):
+                raise ValueError(f"{name}/DefInjected/{key}: format placeholders differ from English")
             if "▁" in value or "\ufffd" in value:
                 raise ValueError(f"{name}/DefInjected/{key}: unexpected token or replacement character")
     print(f"{len(english)} translated keys and {checked_defs} DefInjected entries checked in {len(actual)} language folders")
