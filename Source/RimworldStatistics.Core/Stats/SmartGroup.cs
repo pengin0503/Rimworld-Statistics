@@ -34,7 +34,7 @@ public sealed record SmartGroupSpec(SmartGroupKind Kind, string Value = "", int 
         SmartGroupKind.Difficulty => EncodeValue("difficulty", Value),
         SmartGroupKind.Scenario => EncodeValue("scenario", Value),
         SmartGroupKind.StartingBiome => EncodeValue("biome", Value),
-        _ => "smart:permadeath",
+        _ => throw new ArgumentOutOfRangeException(nameof(Kind), Kind, "Unknown smart group kind"),
     };
 
     private static string EncodeValue(string tag, string value)
@@ -247,21 +247,26 @@ public static class SmartGroupEvaluator
         IReadOnlyList<Colony> colonies)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Quarantined or obsolete biome entries are not evidence: deciding membership from them would return the wrong
+        // colony set even though the full view correctly ignores them (#447).
+        bool HasCurrentBiome(MetricObservation o)
+            => o.Metrics.TryGetValue(ColonyStartSnapshot.Biome, out var e)
+                && !e.IsQuarantined && e.Revision == MetricKeys.Revision(ColonyStartSnapshot.Biome);
         foreach (var colony in colonies)
         {
             if (!attached.TryGetValue(colony, out var observations))
                 continue;
             var latest = MetricObservationOrder.Latest(observations.Where(o =>
-                o.Source == MetricObservationSource.SaveSnapshot && !o.Conflicted
-                && o.Metrics.ContainsKey(ColonyStartSnapshot.Biome)));
+                o.Source == MetricObservationSource.SaveSnapshot && !o.Conflicted && HasCurrentBiome(o)));
             latest ??= MetricObservationOrder.Latest(observations.Where(o =>
-                o.Source == MetricObservationSource.SaveFile && !o.Conflicted
-                && o.Metrics.ContainsKey(ColonyStartSnapshot.Biome)));
+                o.Source == MetricObservationSource.SaveFile && !o.Conflicted && HasCurrentBiome(o)));
             if (latest is null || !latest.Metrics.TryGetValue(ColonyStartSnapshot.Biome, out var entry))
                 continue;
-            if (!entry.Values.TryGetValue(MetricEntry.Scalar, out var scalar) || scalar.Number != 1)
+            if (!entry.Values.TryGetValue(MetricEntry.Scalar, out var scalar) || scalar.Number != 1
+                || scalar.Coverage is MetricCoverage.Unknown or MetricCoverage.NotApplicable)
                 continue;
-            var breakdowns = entry.Values.Where(kv => kv.Key != MetricEntry.Scalar && kv.Value.Number == 1).ToArray();
+            var breakdowns = entry.Values.Where(kv => kv.Key != MetricEntry.Scalar && kv.Value.Number == 1
+                && kv.Value.Coverage is not (MetricCoverage.Unknown or MetricCoverage.NotApplicable)).ToArray();
             if (breakdowns.Length == 1 && !string.IsNullOrWhiteSpace(breakdowns[0].Key))
                 result[colony.Key] = breakdowns[0].Key;
         }

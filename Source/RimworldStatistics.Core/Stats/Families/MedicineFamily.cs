@@ -370,8 +370,16 @@ public static class MedicineFamily
                     sum += leftTick - start;
                     n++;
                 }
-        c.Put(HospitalStayMean, n == 0
-            ? c.Value(coverage: MetricCoverage.NotApplicable, numerator: 0, denominator: 0, samples: 0)
-            : c.Value(real: sum * days / n, numerator: sum * days, denominator: n, samples: (int)Math.Min(n, int.MaxValue)));
+        var samples = UtcTime.ClampToInt32(n);
+        if (n == 0)
+        {
+            c.Put(HospitalStayMean, c.Value(coverage: MetricCoverage.NotApplicable, numerator: 0, denominator: 0, samples: 0));
+            return;
+        }
+        var numerator = sum * days;
+        var mean = numerator / n;
+        c.Put(HospitalStayMean, double.IsFinite(numerator) && double.IsFinite(mean)
+            ? c.Value(real: mean, numerator: numerator, denominator: n, samples: samples)
+            : c.Value(coverage: MetricCoverage.Unknown, samples: samples));
     }
 }

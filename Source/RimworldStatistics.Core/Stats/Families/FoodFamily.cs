@@ -127,7 +127,7 @@ public static class FoodFamily
             cellTicks += cells * (double)(c.State.ThroughTick - since);
         var units = c.State.Peek(ZoneHarvest)?.N ?? 0;
         var cellDays = cellTicks / StatFormat.TicksPerDay;
-        if (cellDays <= 0)
+        if (!double.IsFinite(cellTicks) || !double.IsFinite(cellDays) || cellDays <= 0)
         {
             // No growing area was measured (none known, or no zone at all): a yield per cell-day is not defined. A harvest
             // without any cell-day would contradict the tracked count and is unknown rather than a number.
@@ -135,6 +135,9 @@ public static class FoodFamily
             return;
         }
         var partial = c.State.Peek(GrowDrift)?.Overflow == true;
-        c.Put(HarvestPerGrowingCell, c.Value(real: units / cellDays, numerator: units, denominator: cellDays, partial: partial));
+        var yield = units / cellDays;
+        c.Put(HarvestPerGrowingCell, double.IsFinite(yield)
+            ? c.Value(real: yield, numerator: units, denominator: cellDays, partial: partial)
+            : c.Value(coverage: MetricCoverage.Unknown, numerator: units, denominator: cellDays, partial: partial));
     }
 }

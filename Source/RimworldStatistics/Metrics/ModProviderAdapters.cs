@@ -94,6 +94,9 @@ internal static class ModProviderAdapters
         var declarations = Declarations.Value;
         // Only providers with installed target MODs are considered; user opt-in is a live gate.
         var installed = ModProviderGameDiscovery.ActivePackages();
+        // Core's resolution now checks RequiredDlc itself; supply the game's DLC inventory so an active DLC stays available.
+        var activeDlcs = new HashSet<string>(declarations.Select(x => x.Descriptor.RequiredDlc)
+            .Where(d => d is not null && ModsConfig.IsActive(d)).Select(d => d!), StringComparer.OrdinalIgnoreCase);
         MetricGates.ConfigureOptionalUnits(KnownUnits, RimworldStatisticsMod.ActiveAcquisitionSelection);
         var registry = new ModMetricProviderRegistry();
         var enabled = new List<Enabled>();
@@ -130,7 +133,7 @@ internal static class ModProviderAdapters
                 }
                 var presentDefs = descriptor.RequiredDefNames.Count == 0 ? null
                     : ModProviderGameDiscovery.ExistingDefs(descriptor.RequiredDefNames);
-                var eligibility = ModProviderDiscovery.Resolve(descriptor, installed, presentDefs);
+                var eligibility = ModProviderDiscovery.Resolve(descriptor, installed, presentDefs, activeDlcs);
                 if (!eligibility.Available)
                 {
                     if (MetricGates.IsSelected(id))

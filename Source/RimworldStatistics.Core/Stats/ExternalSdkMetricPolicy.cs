@@ -96,9 +96,9 @@ public sealed class ExternalSdkMetricRegistry
             if (entries.Values.Any(x => x.Descriptor.AcquisitionId == descriptor.AcquisitionId &&
                 (x.Descriptor.ProviderId != descriptor.ProviderId || x.Descriptor.Revision != descriptor.Revision ||
                  x.Descriptor.Source != descriptor.Source || x.Api.ProviderVersion != api.ProviderVersion ||
-                 x.Descriptor.RequiredDlc != descriptor.RequiredDlc ||
-                 !x.Descriptor.RequiredPackages.Select(r => r.ToString()).SequenceEqual(
-                     descriptor.RequiredPackages.Select(r => r.ToString()), StringComparer.Ordinal))))
+                 !string.Equals(x.Descriptor.RequiredDlc, descriptor.RequiredDlc, StringComparison.OrdinalIgnoreCase) ||
+                 !string.Equals(x.Descriptor.OwnerDisplayName, descriptor.OwnerDisplayName, StringComparison.Ordinal) ||
+                 PackageSetSignature(x.Descriptor.RequiredPackages) != PackageSetSignature(descriptor.RequiredPackages))))
                 return ApiRegistrationResult.ConflictingFamily;
             var registration = registry.Register(descriptor);
             if (!registration.Accepted)
@@ -110,6 +110,12 @@ public sealed class ExternalSdkMetricRegistry
             return ApiRegistrationResult.Accepted;
         }
     }
+
+    /// <summary>Order-independent dependency signature: a family's requirements are a set, not a sequence (#449).</summary>
+    private static string PackageSetSignature(IEnumerable<ModPackageRequirement> requirements)
+        => string.Join("|", requirements
+            .Select(r => r.PackageId.ToLowerInvariant() + "/" + (r.MinVersion ?? "") + "/" + (r.MaxVersionExclusive ?? ""))
+            .Order(StringComparer.Ordinal));
 
     private static bool TryParseEnumName<TEnum>(string? text, out TEnum value) where TEnum : struct, Enum
     {
@@ -379,7 +385,7 @@ public static class ExternalSdkMetricPolicy
                 var samples = UtcTime.ClampToInt32(n);
                 if (n <= 0)
                     value = output.Value(coverage: output.Coverage == MetricCoverage.Complete
-                        ? MetricCoverage.NotApplicable : MetricCoverage.Unknown, samples: 0);
+                        ? MetricCoverage.NotApplicable : MetricCoverage.Unknown, samples: 0, partial: partial);
                 else if (count?.Sum is not { } sum || !double.IsFinite(sum) || !double.IsFinite(sum / n))
                     value = output.Value(coverage: MetricCoverage.Unknown, samples: samples, partial: partial);
                 else

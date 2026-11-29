@@ -364,6 +364,16 @@ public static class ColonyChronicleFilter
 
         if (query.DayRange.HasInput)
         {
+            // A day range hides every undated trace, but a combined search still restricts the count to the traces
+            // that matched it (#448).
+            var hiddenTraces = undatedTraces.Count;
+            if (term.Length > 0)
+            {
+                hiddenTraces = 0;
+                for (var i = 0; i < undatedTraces.Count; i++)
+                    if (ContainsIgnoreCase(undatedTraces[i].SearchText, term))
+                        hiddenTraces++;
+            }
             return new ChronicleFilterResult<TEntry, TTrace>(
                 Query: query,
                 Rows: rows.ToArray(),
@@ -372,7 +382,7 @@ public static class ColonyChronicleFilter
                 MatchingHighlightsCount: highlightsCount,
                 MatchingIntervalsAndGapsCount: intervalsAndGapsCount,
                 MatchingResearchCount: researchCount,
-                HiddenUndatedTraceCountByDayRange: undatedTraces.Count,
+                HiddenUndatedTraceCountByDayRange: hiddenTraces,
                 MatchingTalesCount: talesCount);
         }
 

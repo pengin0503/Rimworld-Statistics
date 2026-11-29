@@ -25,7 +25,7 @@ public static class StatisticsApi
     /// <summary>Called by Rimworld Statistics at startup. A competing host cannot replace a registered host.</summary>
     public static bool InstallHost(IStatisticsHost candidate)
         => candidate is not null && candidate.ApiMajor == ApiVersionMajor
-            && candidate.ApiMinor <= ApiVersionMinor
+            && candidate.ApiMinor >= 0 && candidate.ApiMinor <= ApiVersionMinor
             && Interlocked.CompareExchange(ref host, candidate, null) is null;
 }
 

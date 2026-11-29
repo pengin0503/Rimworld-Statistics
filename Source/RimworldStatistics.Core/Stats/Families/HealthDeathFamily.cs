@@ -117,7 +117,7 @@ public static class HealthDeathFamily
         c.PutBreakdown(KillsByVictimKind, c.Counts(s.Peek(ByKind)), c.Value(integer: s.Peek(Kills)?.N ?? 0));
         var actor = s.Peek(ByActor)?.By;
         var method = s.Peek(ByMethod)?.By;
-        long Of(Dictionary<string, double>? by, object key) => by != null && by.TryGetValue(key.ToString()!, out var v) ? (long)v : 0;
+        long Of(Dictionary<string, double>? by, object key) => by != null && by.TryGetValue(key.ToString()!, out var v) ? UtcTime.ClampToInt64(v) : 0;
         c.Put(TrapKills, c.Value(integer: Of(actor, KillerSide.PlayerTrap)));
         c.Put(TurretKills, c.Value(integer: Of(actor, KillerSide.PlayerTurret)));
         c.Put(TameAnimalKills, c.Value(integer: Of(actor, KillerSide.PlayerAnimal)));
@@ -133,7 +133,7 @@ public static class HealthDeathFamily
         c.PutFirstDay(ColonistDeaths, FirstDeathDay);
         // The total comes from the raid-cause breakdown: it gets every death and has three keys, so its cap is never reached
         // (a cause dropped at the cause breakdown's cap would shorten a total taken from that one).
-        var deaths = (long)(s.Peek(RaidCauses)?.By?.Values.Sum() ?? 0);
+        var deaths = UtcTime.ClampToInt64(s.Peek(RaidCauses)?.By?.Values.Sum() ?? 0);
         var species = s.Peek(Species);
         c.PutBreakdown(DeathsBySpecies, c.Counts(species), c.Value(integer: species?.N ?? 0,
             partial: species?.Overflow == true || (species?.N ?? 0) != deaths));

@@ -84,7 +84,7 @@ public static class RoyaltyFamily
         var title = c.State.Peek(Titles);
         if (title?.Max is { } rank)
         {
-            var v = c.Value(integer: (long)rank, samples: (int)(title.N ?? 0));
+            var v = c.Value(integer: UtcTime.ClampToInt64(rank), samples: UtcTime.ClampToInt32(title.N ?? 0));
             var bucket = title.MaxKey;
             if (!string.IsNullOrWhiteSpace(bucket))
                 c.PutBreakdown(HighestTitle, new Dictionary<string, MetricValue>(StringComparer.Ordinal) { [bucket] = v }, v);
