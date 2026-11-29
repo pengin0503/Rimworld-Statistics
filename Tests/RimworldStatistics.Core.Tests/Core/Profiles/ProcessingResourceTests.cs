@@ -648,6 +648,36 @@ public sealed class ProcessingResourceTests
     }
 
     [Fact]
+    public void Precomputer_RetriesTheSameTargetAfterAForegroundPreemption()
+    {
+        using var store = new TempDir();
+        var session = SessionWithColonies(store, "a");
+        var builds = new List<(Action Work, TaskCompletionSource Done)>();
+        var buildToken = CancellationToken.None;
+        using var precomputer = new StatisticsPrecomputer(work =>
+        {
+            var done = new TaskCompletionSource();
+            builds.Add((work, done));
+            return done.Task;
+        }, (_, ct) => buildToken = ct);
+        var target = new PrecomputeTarget(session, session.Revision, false, null);
+        Assert.Null(precomputer.Poll(target, busy: false, S(0)));
+        Assert.Null(precomputer.Poll(target, busy: false, S(2)));
+        Assert.Null(precomputer.Poll(target, busy: true, S(2.5)));    // the main loop keeps polling while the build runs
+        Assert.Single(builds);
+
+        // A foreground read cancels the view token inside the session; the precomputer's own stop token is untouched.
+        builds[0].Work();
+        builds[0].Done.SetException(new OperationCanceledException(buildToken));
+        Assert.Null(precomputer.Poll(target, busy: false, S(3)));     // not reported as a failure
+        Assert.Null(precomputer.Poll(target, busy: false, S(4.4)));   // a fresh quiet period starts after the interruption
+        Assert.Single(builds);
+        Assert.Null(precomputer.Poll(target, busy: false, S(4.6)));   // the same revision is tried once quiet again
+        Assert.Equal(2, builds.Count);
+        Assert.Equal(2, precomputer.Started);
+    }
+
+    [Fact]
     public void Precomputer_TurnedOffStopsAndBuildsAgainWhenTurnedOn()
     {
         using var store = new TempDir();
