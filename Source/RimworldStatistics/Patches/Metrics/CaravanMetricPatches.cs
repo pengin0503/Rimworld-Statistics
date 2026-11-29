@@ -85,13 +85,16 @@ public static class CaravanStepMetricPatch
     new[] { typeof(Caravan), typeof(Map), typeof(Func<Pawn, IntVec3>), typeof(CaravanDropInventoryMode), typeof(bool) })]
 public static class CaravanReturnMetricPatch
 {
-    public static void Prefix(Caravan caravan, Map map)
+    public static void Postfix(Caravan caravan, Map map, bool __runOriginal)
     {
-        if (!LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
+        if (!__runOriginal || !LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
             return;
         try
         {
+            // Enter consumes the caravan: an intercepted call, a failed entry or a caravan still on the world map
+            // is not a completed expedition.
             if (caravan is not { IsPlayerControlled: true } || map is not { IsPlayerHome: true }
+                || (!caravan.Destroyed && Find.WorldObjects.Contains(caravan))
                 || !LiveMetrics.CanCaptureEvent(CaravanFamily.Name))
                 return;
             var id = CaravanProbe.Id(caravan);
@@ -219,15 +222,15 @@ public static class SettlementDefeatedMetricPatch
 [HarmonyPatch(typeof(SettlementAbandonUtility), "Abandon")]
 public static class AbandonMetricPatch
 {
-    public static void Postfix(MapParent settlement)
+    public static void Prefix(MapParent settlement, out bool __state)
+        => __state = settlement is { Destroyed: false };
+
+    public static void Postfix(MapParent settlement, bool __runOriginal, bool __state)
     {
-        if (!LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
+        if (!__runOriginal || !__state || settlement is not { Destroyed: true } ||
+            !LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
             return;
-        try
-        {
-            if (settlement != null)
-                GameFacts.Record(CaravanFamily.Name, CaravanFamily.Abandoned);
-        }
+        try { GameFacts.Record(CaravanFamily.Name, CaravanFamily.Abandoned); }
         catch (Exception e) { LiveMetrics.Fail(CaravanFamily.Name, e); }
     }
 }
@@ -236,11 +239,32 @@ public static class AbandonMetricPatch
 [HarmonyPatch(typeof(SettleInEmptyTileUtility), nameof(SettleInEmptyTileUtility.Settle))]
 public static class SettleEmptyMetricPatch
 {
-    public static void Postfix()
+    public static void Prefix(Caravan caravan, out PlanetTile __state)
     {
+        __state = PlanetTile.Invalid;
         if (!LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
             return;
-        try { GameFacts.Record(CaravanFamily.Name, CaravanFamily.Founded); }
+        try
+        {
+            if (caravan is { Destroyed: false, IsPlayerControlled: true })
+                __state = caravan.Tile;
+        }
+        catch (Exception e) { LiveMetrics.Fail(CaravanFamily.Name, e); }
+    }
+
+    public static void Postfix(Caravan caravan, bool __runOriginal, PlanetTile __state)
+    {
+        if (!__runOriginal || !__state.Valid || !LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
+            return;
+        try
+        {
+            // A founding needs both the caravan consumed and a player settlement on the caravan's original tile.
+            if (caravan is null || (!caravan.Destroyed && Find.WorldObjects.Contains(caravan)) ||
+                Find.WorldObjects.SettlementBaseAt(__state) is not { } settlement ||
+                !GameFacts.IsPlayerFaction(settlement.Faction))
+                return;
+            GameFacts.Record(CaravanFamily.Name, CaravanFamily.Founded);
+        }
         catch (Exception e) { LiveMetrics.Fail(CaravanFamily.Name, e); }
     }
 }
@@ -249,9 +273,13 @@ public static class SettleEmptyMetricPatch
 [HarmonyPatch(typeof(SettleInExistingMapUtility), nameof(SettleInExistingMapUtility.Settle))]
 public static class SettleExistingMetricPatch
 {
-    public static void Postfix()
+    public static void Prefix(Map map, out bool __state)
+        => __state = map is { IsPlayerHome: false };
+
+    public static void Postfix(Map map, bool __runOriginal, bool __state)
     {
-        if (!LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
+        if (!__runOriginal || !__state || map is not { IsPlayerHome: true } ||
+            !LiveMetrics.IsRecordingUnit(CaravanFamily.Name))
             return;
         try { GameFacts.Record(CaravanFamily.Name, CaravanFamily.Founded); }
         catch (Exception e) { LiveMetrics.Fail(CaravanFamily.Name, e); }

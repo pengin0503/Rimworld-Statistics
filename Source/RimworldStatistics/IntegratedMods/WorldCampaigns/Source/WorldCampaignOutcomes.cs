@@ -61,8 +61,12 @@ internal static class WorldCampaignOutcomes
         catch (Exception error) { LiveMetrics.Fail(WorldDomination, error); }
 
         completeVictory();
-        if (before is { State: QuestState.EndedSuccess })
-            GameFacts.Record(WorldDomination, state => WorldCampaignVictoryRules.Record(state, before: false, after: true));
+        try
+        {
+            if (before is { State: QuestState.EndedSuccess })
+                GameFacts.Record(WorldDomination, state => WorldCampaignVictoryRules.Record(state, before: false, after: true));
+        }
+        catch (Exception error) { LiveMetrics.Fail(WorldDomination, error); }
     }
 
     private static void InstallRimWar(Harmony harmony)
@@ -77,12 +81,21 @@ internal static class WorldCampaignOutcomes
     }
 
     private static void BeforeRimWar(bool ___victoryDeclared, bool ___rwdInitVictory, Faction? ___victoryFaction, out bool __state)
-        => __state = !___victoryDeclared && ___rwdInitVictory && ___victoryFaction is { IsPlayer: false } &&
-            OutcomeMetric.Observing(RimWar);
+    {
+        __state = false;
+        try
+        {
+            __state = !___victoryDeclared && ___rwdInitVictory && ___victoryFaction is { IsPlayer: false } &&
+                OutcomeMetric.Observing(RimWar);
+        }
+        catch (Exception error) { LiveMetrics.Fail(RimWar, error); }
+    }
 
     private static void AfterRimWar(bool ___victoryDeclared, bool __runOriginal, bool __state)
     {
-        if (__runOriginal && __state && ___victoryDeclared && OutcomeMetric.Observing(RimWar))
-            GameFacts.Record(RimWar, state => WorldCampaignVictoryRules.Record(state, before: false, after: true));
+        if (!__runOriginal || !__state || !___victoryDeclared || !OutcomeMetric.Observing(RimWar))
+            return;
+        try { GameFacts.Record(RimWar, state => WorldCampaignVictoryRules.Record(state, before: false, after: true)); }
+        catch (Exception error) { LiveMetrics.Fail(RimWar, error); }
     }
 }

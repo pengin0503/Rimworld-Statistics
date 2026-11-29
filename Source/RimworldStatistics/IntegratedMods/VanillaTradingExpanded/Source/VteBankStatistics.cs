@@ -34,7 +34,9 @@ internal static class VteBankStatistics
         // Only the 1.6 source signature selected by the 1.7 loadFolders rule is supported.
         var bank = AccessTools.TypeByName("VanillaTradingExpanded.Bank");
         var loanOption = AccessTools.TypeByName("VanillaTradingExpanded.LoanOption");
-        if (bank is null || loanOption is null)
+        if (bank is null || loanOption is null ||
+            !string.Equals(bank.Assembly.GetName().Name, "VanillaTradingExpanded", StringComparison.OrdinalIgnoreCase) ||
+            !ReferenceEquals(bank.Assembly, loanOption.Assembly))
             return;
         var deposit = AccessTools.DeclaredMethod(bank, "DepositSilver", [typeof(List<Thing>), typeof(int)]);
         var withdraw = AccessTools.DeclaredMethod(bank, "WithdrawSilver", [typeof(Pawn), typeof(int)]);
@@ -53,14 +55,17 @@ internal static class VteBankStatistics
         balanceProperty = balance;
         factionField = faction;
         loansField = loans;
-        if (host.Register(Def("credited_silver", ApiEventMode.Sum, "Silver",
-                "RWS_VTE_BankCredits", "RWS_VTE_BankCreditsDesc")) != ApiRegistrationResult.Accepted ||
-            host.Register(Def("debited_silver", ApiEventMode.Sum, "Silver",
-                "RWS_VTE_BankDebits", "RWS_VTE_BankDebitsDesc")) != ApiRegistrationResult.Accepted ||
-            host.Register(Def("loans_issued", ApiEventMode.Count, "Count",
-                "RWS_VTE_LoansIssued", "RWS_VTE_LoansIssuedDesc")) != ApiRegistrationResult.Accepted ||
-            host.Register(Def("loan_principal", ApiEventMode.Sum, "Silver",
-                "RWS_VTE_LoanPrincipal", "RWS_VTE_LoanPrincipalDesc")) != ApiRegistrationResult.Accepted)
+        // Register the whole set before connecting any hook: a failed metric must not leave the other three
+        // registered but unconnected (and the SDK has no unregister, so every result has to be known first).
+        var creditsOk = host.Register(Def("credited_silver", ApiEventMode.Sum, "Silver",
+            "RWS_VTE_BankCredits", "RWS_VTE_BankCreditsDesc")) == ApiRegistrationResult.Accepted;
+        var debitsOk = host.Register(Def("debited_silver", ApiEventMode.Sum, "Silver",
+            "RWS_VTE_BankDebits", "RWS_VTE_BankDebitsDesc")) == ApiRegistrationResult.Accepted;
+        var loansOk = host.Register(Def("loans_issued", ApiEventMode.Count, "Count",
+            "RWS_VTE_LoansIssued", "RWS_VTE_LoansIssuedDesc")) == ApiRegistrationResult.Accepted;
+        var principalOk = host.Register(Def("loan_principal", ApiEventMode.Sum, "Silver",
+            "RWS_VTE_LoanPrincipal", "RWS_VTE_LoanPrincipalDesc")) == ApiRegistrationResult.Accepted;
+        if (!creditsOk || !debitsOk || !loansOk || !principalOk)
             return;
 
         ExternalSdkHost.Instance.IntegratedHooks.Defer(Unit, () =>

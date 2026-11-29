@@ -95,21 +95,9 @@ internal static class GravshipStage2Outcomes
         var beforeMethod = AccessTools.DeclaredMethod(typeof(GravshipStage2Outcomes), nameof(BeforeConsoleResearch));
         var afterMethod = AccessTools.DeclaredMethod(typeof(GravshipStage2Outcomes), nameof(AfterConsoleResearch));
 
-        var patchedLanding = false;
-        try
-        {
-            harmony.Patch(applyYield, transpiler: new HarmonyMethod(transpilerMethod));
-            patchedLanding = true;
-            harmony.Patch(researchPerformed, prefix: new HarmonyMethod(beforeMethod), postfix: new HarmonyMethod(afterMethod));
-        }
-        catch
-        {
-            if (patchedLanding)
-                harmony.Unpatch(applyYield, transpilerMethod);
-            harmony.Unpatch(researchPerformed, beforeMethod);
-            harmony.Unpatch(researchPerformed, afterMethod);
-            throw;
-        }
+        var patcher = new ScopedHarmonyPatcher(harmony);
+        patcher.Patch(applyYield, transpiler: new HarmonyMethod(transpilerMethod));
+        patcher.Patch(researchPerformed, prefix: new HarmonyMethod(beforeMethod), postfix: new HarmonyMethod(afterMethod));
     }
 
     private static IEnumerable<CodeInstruction> TranspileApplyGravDataYield(IEnumerable<CodeInstruction> instructions)

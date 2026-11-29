@@ -92,19 +92,9 @@ internal static class WorldDominationStage2Outcomes
         var beforeMap = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(BeforeInterceptDefeat));
         var afterMap = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(AfterInterceptDefeat));
 
-        try
-        {
-            harmony.Patch(resolvePlayerConquest, prefix: new HarmonyMethod(beforeSim), postfix: new HarmonyMethod(afterSim));
-            harmony.Patch(interceptDefeat, prefix: new HarmonyMethod(beforeMap), postfix: new HarmonyMethod(afterMap));
-        }
-        catch
-        {
-            harmony.Unpatch(resolvePlayerConquest, beforeSim);
-            harmony.Unpatch(resolvePlayerConquest, afterSim);
-            harmony.Unpatch(interceptDefeat, beforeMap);
-            harmony.Unpatch(interceptDefeat, afterMap);
-            throw;
-        }
+        var patcher = new ScopedHarmonyPatcher(harmony);
+        patcher.Patch(resolvePlayerConquest, prefix: new HarmonyMethod(beforeSim), postfix: new HarmonyMethod(afterSim));
+        patcher.Patch(interceptDefeat, prefix: new HarmonyMethod(beforeMap), postfix: new HarmonyMethod(afterMap));
     }
 
     private static void BeforeSimulatedConquest(WorldObject? __0, out ConquestAttempt? __state)
@@ -239,27 +229,17 @@ internal static class WorldDominationStage2Outcomes
             : throw new InvalidOperationException("WD_MapComponent_CaravanClash.enemyFaction signature changed");
 
         var afterSimulated = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(AfterSimulatedBattle));
+        var beforeClashTickWin = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(BeforeClashTickVictory));
         var afterClashTickWin = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(AfterClashTickVictory));
         var beforeClashExit = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(BeforeClashExit));
         var afterClashExit = AccessTools.DeclaredMethod(typeof(WorldDominationStage2Outcomes), nameof(AfterClashExit));
 
-        try
-        {
-            harmony.Patch(applyLosses, postfix: new HarmonyMethod(afterSimulated));
-            harmony.Patch(tryReward, postfix: new HarmonyMethod(afterClashTickWin));
-            harmony.Patch(notifyAirborne, prefix: new HarmonyMethod(beforeClashExit), postfix: new HarmonyMethod(afterClashExit));
-            harmony.Patch(mapRemoved, prefix: new HarmonyMethod(beforeClashExit), postfix: new HarmonyMethod(afterClashExit));
-        }
-        catch
-        {
-            harmony.Unpatch(applyLosses, afterSimulated);
-            harmony.Unpatch(tryReward, afterClashTickWin);
-            harmony.Unpatch(notifyAirborne, beforeClashExit);
-            harmony.Unpatch(notifyAirborne, afterClashExit);
-            harmony.Unpatch(mapRemoved, beforeClashExit);
-            harmony.Unpatch(mapRemoved, afterClashExit);
-            throw;
-        }
+        var patcher = new ScopedHarmonyPatcher(harmony);
+        patcher.Patch(applyLosses, postfix: new HarmonyMethod(afterSimulated));
+        patcher.Patch(tryReward,
+            prefix: new HarmonyMethod(beforeClashTickWin), postfix: new HarmonyMethod(afterClashTickWin));
+        patcher.Patch(notifyAirborne, prefix: new HarmonyMethod(beforeClashExit), postfix: new HarmonyMethod(afterClashExit));
+        patcher.Patch(mapRemoved, prefix: new HarmonyMethod(beforeClashExit), postfix: new HarmonyMethod(afterClashExit));
     }
 
     private static void AfterSimulatedBattle(bool __runOriginal, WorldObject? __0, WorldObject? __1, bool __12)
@@ -285,13 +265,18 @@ internal static class WorldDominationStage2Outcomes
         }
     }
 
-    private static void AfterClashTickVictory(bool __runOriginal, Faction? __0)
+    /// <summary>Captures the reward outcome before TryRewardFromSnapshot runs (its eighth argument is a ref bool).</summary>
+    private static void BeforeClashTickVictory(bool __7, out bool __state) => __state = __7;
+
+    private static void AfterClashTickVictory(bool __runOriginal, Faction? __0, bool __7, bool __state)
     {
-        if (!__runOriginal || !OutcomeMetric.Observing(VictoriesUnit))
+        if (!__runOriginal || __state || !__7 || !OutcomeMetric.Observing(VictoriesUnit))
             return;
 
         try
         {
+            // A victory is only the false -> true transition: a reward already granted, or one refused because its
+            // conditions were not met (early return, suppressed original), must not record another win.
             if (!GameFacts.IsPlayerFaction(__0))
                 OutcomeMetric.Record(VictoriesUnit, __0?.def, breakdown: true);
         }

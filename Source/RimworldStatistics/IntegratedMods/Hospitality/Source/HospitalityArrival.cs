@@ -62,10 +62,11 @@ internal static class HospitalityArrival
     }
 
     // Invoked only by a confirmed target callback, not on a timer or save snapshot.
-    private static void AfterLordSpawned(Lord lord)
+    private static void AfterLordSpawned(Lord lord, bool __runOriginal)
     {
-        if (!HospitalitySdk.EventsConnected || lord is null ||
-            Scribe.mode != LoadSaveMode.Inactive || Current.ProgramState != ProgramState.Playing)
+        if (!__runOriginal || !HospitalitySdk.EventsConnected || lord is null ||
+            Scribe.mode != LoadSaveMode.Inactive || Current.ProgramState != ProgramState.Playing ||
+            !RimworldStatistics.Metrics.MetricGates.IsRecording("mod.orion.hospitality.visits"))
             return;
         try
         {

@@ -111,8 +111,10 @@ internal static class RimTalkStatistics
             activeScope = scope.Parent;
     }
 
-    private static void AfterPlayLogAdd(LogEntry? __0)
+    private static void AfterPlayLogAdd(LogEntry? __0, bool __runOriginal)
     {
+        if (!__runOriginal)
+            return;
         var scope = activeScope;
         if (scope is null || scope.Recorded || __0 is null ||
             playLogEntryType is null ||

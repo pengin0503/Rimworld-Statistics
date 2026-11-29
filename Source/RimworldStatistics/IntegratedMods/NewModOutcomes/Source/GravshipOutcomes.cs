@@ -91,13 +91,7 @@ internal static class GravshipOutcomes
             instance, ship).Compile();
         var original = OutcomeMetric.Method(landing, "TryTriggerLaunchBoon", typeof(void),
             typeof(Gravship), typeof(bool).MakeByRefType());
-        var transpiler = AccessTools.DeclaredMethod(typeof(GravshipOutcomes), nameof(ObserveBoons));
-        try { harmony.Patch(original, transpiler: new HarmonyMethod(transpiler)); }
-        catch
-        {
-            harmony.Unpatch(original, transpiler);
-            throw;
-        }
+        new ScopedHarmonyPatcher(harmony).Patch(original, typeof(GravshipOutcomes), transpiler: nameof(ObserveBoons));
     }
 
     private static IEnumerable<CodeInstruction> ObserveBoons(IEnumerable<CodeInstruction> instructions)

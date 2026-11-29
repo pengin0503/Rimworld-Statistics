@@ -118,6 +118,21 @@ public sealed class EndingLedgerTests
     }
 
     [Fact]
+    public void Context_RestoredQuestEndingFlag_SuppressesDuplicateOtherAfterReload()
+    {
+        var c = new CreditsContext();
+        c.NoteQuestEndingRecorded();
+        c.Reset();   // a load during the quest's countdown clears the in-memory flag
+        Assert.False(c.ConsumeQuestEndingRecorded());
+        c.RestoreQuestEndingRecorded();   // the save's lineage already has the Royal Ascent ending
+        Assert.True(c.ConsumeQuestEndingRecorded());
+        c.MarkAlreadyRecorded();
+        Assert.Null(c.Resolve(0, "royal ascent credits"));
+        // A later, genuinely unclassified ending still records normally.
+        Assert.Equal(EndingType.Other, c.Resolve(0, "some other ending")!.Type);
+    }
+
+    [Fact]
     public void Context_Reset_ClearsEverything()
     {
         var c = new CreditsContext();

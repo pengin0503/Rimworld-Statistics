@@ -35,13 +35,7 @@ internal static class CasinoOutcomes
         outcome = AccessTools.DeclaredField(manager, "outcome");
         if (driverField?.FieldType != driver || running?.FieldType != typeof(bool) || outcome?.FieldType.IsEnum != true)
             throw new InvalidOperationException("Casino slot round state changed");
-        var patch = AccessTools.DeclaredMethod(typeof(CasinoOutcomes), nameof(ObserveCompletion));
-        try { harmony.Patch(tick, transpiler: new HarmonyMethod(patch)); }
-        catch
-        {
-            harmony.Unpatch(tick, patch);
-            throw;
-        }
+        new ScopedHarmonyPatcher(harmony).Patch(tick, typeof(CasinoOutcomes), transpiler: nameof(ObserveCompletion));
     }
 
     private static IEnumerable<CodeInstruction> ObserveCompletion(IEnumerable<CodeInstruction> instructions)

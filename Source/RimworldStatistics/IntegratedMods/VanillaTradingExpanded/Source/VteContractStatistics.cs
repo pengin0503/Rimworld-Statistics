@@ -56,6 +56,10 @@ internal static class VteContractStatistics
         var lordType = AccessTools.TypeByName("VanillaTradingExpanded.LordJob_GrabItemsAndLeave");
         var transactionType = AccessTools.TypeByName("VanillaTradingExpanded.TransactionProcess");
         if (contractType is null || managerType is null || lordType is null || transactionType is null ||
+            !string.Equals(contractType.Assembly.GetName().Name, "VanillaTradingExpanded", StringComparison.OrdinalIgnoreCase) ||
+            !ReferenceEquals(contractType.Assembly, managerType.Assembly) ||
+            !ReferenceEquals(contractType.Assembly, lordType.Assembly) ||
+            !ReferenceEquals(contractType.Assembly, transactionType.Assembly) ||
             !typeof(LordJob).IsAssignableFrom(lordType))
             return;
         var complete = AccessTools.DeclaredMethod(managerType, "CompleteContract", [contractType]);
@@ -94,14 +98,17 @@ internal static class VteContractStatistics
             caravanSentField?.FieldType != typeof(bool))
             return;
 
-        if (host.Register(Def("deliveries", ApiEventMode.Count, "RWS_VTE_ContractDeliveries",
-                "RWS_VTE_ContractDeliveriesDesc")) != ApiRegistrationResult.Accepted ||
-            host.Register(Def("items_delivered", ApiEventMode.Sum, "RWS_VTE_ContractItems",
-                "RWS_VTE_ContractItemsDesc")) != ApiRegistrationResult.Accepted ||
-            host.Register(Def("purchases", ApiEventMode.Count, "RWS_VTE_ContractPurchases",
-                "RWS_VTE_ContractPurchasesDesc")) != ApiRegistrationResult.Accepted ||
-            host.Register(Def("items_received", ApiEventMode.Sum, "RWS_VTE_ContractReceived",
-                "RWS_VTE_ContractReceivedDesc")) != ApiRegistrationResult.Accepted)
+        // Register the whole set before connecting any hook: a failed metric must not leave the other three
+        // registered but unconnected (and the SDK has no unregister, so every result has to be known first).
+        var deliveries = host.Register(Def("deliveries", ApiEventMode.Count, "RWS_VTE_ContractDeliveries",
+            "RWS_VTE_ContractDeliveriesDesc")) == ApiRegistrationResult.Accepted;
+        var items = host.Register(Def("items_delivered", ApiEventMode.Sum, "RWS_VTE_ContractItems",
+            "RWS_VTE_ContractItemsDesc")) == ApiRegistrationResult.Accepted;
+        var purchases = host.Register(Def("purchases", ApiEventMode.Count, "RWS_VTE_ContractPurchases",
+            "RWS_VTE_ContractPurchasesDesc")) == ApiRegistrationResult.Accepted;
+        var received = host.Register(Def("items_received", ApiEventMode.Sum, "RWS_VTE_ContractReceived",
+            "RWS_VTE_ContractReceivedDesc")) == ApiRegistrationResult.Accepted;
+        if (!deliveries || !items || !purchases || !received)
             return;
 
         ExternalSdkHost.Instance.IntegratedHooks.Defer(Unit, () =>
@@ -116,6 +123,7 @@ internal static class VteContractStatistics
             }
             catch
             {
+                patcher.Rollback();
                 return false;
             }
         });

@@ -91,6 +91,12 @@ public sealed class GameComponent_RimworldStatistics : GameComponent
         try
         {
             EndingRuntime.Context.Reset();
+            // A save made during the 7.2 s royal-ascent countdown has the ending in its lineage but loses the
+            // in-memory flag on load. Restore it only for that quest countdown, so a later ship countdown cannot
+            // consume a stale flag; the countdown's credits then do not record the ending again as Other.
+            if (global::RimWorld.ShipCountdown.CountingDown && CountdownEndedPatch.QuestCountdownRunning() &&
+                Lineage.Any(e => e.Type == EndingType.RoyalAscent))
+                EndingRuntime.Context.RestoreQuestEndingRecorded();
             var session = ProfileService.Session;
             if (string.IsNullOrEmpty(campaignId))
             {

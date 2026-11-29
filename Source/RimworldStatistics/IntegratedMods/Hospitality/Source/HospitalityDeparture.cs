@@ -107,9 +107,9 @@ internal static class HospitalityDeparture
         Current.ProgramState == ProgramState.Playing &&
         Scribe.mode == LoadSaveMode.Inactive && MetricGates.IsRecording(Unit);
 
-    private static void AfterVisitEnd(LordJob __instance)
+    private static void AfterVisitEnd(LordJob __instance, bool __runOriginal)
     {
-        if (!Active) return;
+        if (!__runOriginal || !Active) return;
         try
         {
             var lord = GetLord(__instance);
@@ -136,9 +136,9 @@ internal static class HospitalityDeparture
         catch (Exception e) { LiveMetrics.Fail(Unit, e); }
     }
 
-    private static void AfterPawnLost(LordJob __instance, PawnLostCondition __1)
+    private static void AfterPawnLost(LordJob __instance, PawnLostCondition __1, bool __runOriginal)
     {
-        if (!Active) return;
+        if (!__runOriginal || !Active) return;
         try
         {
             var lord = GetLord(__instance);
