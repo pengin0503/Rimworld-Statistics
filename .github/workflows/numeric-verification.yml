@@ -16,6 +16,7 @@ on:
       - '.github/workflows/numeric-verification.yml'
       - '.github/workflows/publish.yml'
       - 'docs/releases/**'
+      - 'docs/steam-workshop.md'
       - 'About/**'
       - 'README.md'
       - 'Directory.Build.props'
@@ -33,6 +34,7 @@ on:
       - '.github/workflows/numeric-verification.yml'
       - '.github/workflows/publish.yml'
       - 'docs/releases/**'
+      - 'docs/steam-workshop.md'
       - 'About/**'
       - 'README.md'
       - 'Directory.Build.props'
@@ -191,15 +193,20 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
         run: dotnet run -c Release --project tools/BreakdownLookupBenchmark/BreakdownLookupBenchmark.csproj --no-launch-profile
 
-      - name: Translation key consistency
-        run: bash tools/check_keys.sh
+      - name: Translation key and glossary consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/check_keys.sh
+          python3 tools/check_translation_glossary.py
 
-      - name: CSV export header and version consistency
+      - name: CSV export header, version and release-surface consistency
         shell: bash
         run: |
           set -euo pipefail
           python3 tools/check_export_headers.py
           python3 tools/check_version_consistency.py
+          python3 tools/check_steam_readme_sync.py
 
       - name: Package and validate production and harness ZIPs
         shell: bash
