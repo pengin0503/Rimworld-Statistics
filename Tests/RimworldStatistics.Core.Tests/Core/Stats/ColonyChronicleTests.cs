@@ -207,6 +207,27 @@ public sealed class ColonyChronicleTests
     }
 
     [Fact]
+    public void WealthOnlyIntervalIsNotPromotedToComplete()
+    {
+        // Two proven checkpoints whose only changing reading is the save-time wealth snapshot.
+        var f = new Fixture();
+        var first = f.Save("s1.rws", 60_000);
+        first.Values.WealthLast = 10_000;
+        first.Values.WealthPoints = 1;
+        var second = f.Save("s2.rws", 120_000);
+        second.Values.WealthLast = 11_000;
+        second.Values.WealthPoints = 1;
+        f.Checkpoint("cp1", null, 60_000, ["s1.rws"]);
+        f.Checkpoint("cp2", "cp1", 120_000, ["s2.rws"]);
+
+        var (chronicle, _) = f.Build();
+
+        var interval = Assert.Single(chronicle.Entries, e => e.Kind == ChronicleEntryKind.VerifiedInterval);
+        Assert.Equal(MetricCoverage.SnapshotOnly, interval.Coverage);
+        Assert.All(interval.IntervalFacts, fact => Assert.Equal(MetricCoverage.SnapshotOnly, fact.Coverage));
+    }
+
+    [Fact]
     public void SaveWithoutCheckpoint_GivesOnlyHistoryMilestonesAndTheUnprovenGap()
     {
         var f = new Fixture();

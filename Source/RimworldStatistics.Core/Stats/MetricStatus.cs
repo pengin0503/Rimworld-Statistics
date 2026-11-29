@@ -59,17 +59,16 @@ public static class MetricStatusClassifier
             var targets = 0;
             var partial = false;
             var evidence = aggregate?.Value.Evidence ?? MetricEvidence.UnknownLegacy;
-            var hasLegacy = false;
             if (definition.Overall == OverallAggregation.Ranking && aggregate is not null)
             {
                 // Derived rows have no individual colony record; their count is already computed by Core.
                 measured = aggregate.Valid;
-                hasLegacy = measured > 0 && evidence == MetricEvidence.UnknownLegacy;
                 targets = aggregate.Targets;
                 partial = MetricAvailabilityPolicy.IsPeriodIncomplete(aggregate);
             }
             else
             {
+                var measuredEvidence = new List<MetricEvidence>();
                 foreach (var c in rowsByColony)
                 {
                     var row = c.Rows.GetValueOrDefault(definition.Key);
@@ -84,16 +83,17 @@ public static class MetricStatusClassifier
                             partial = true;
                             missing.Add(c.Key);
                         }
-                        hasLegacy |= row.Value.Evidence == MetricEvidence.UnknownLegacy;
-                        if (row.Value.Evidence == MetricEvidence.Experimental
-                            || row.Value.Evidence == MetricEvidence.Mixed)
-                            evidence = row.Value.Evidence;
+                        measuredEvidence.Add(row.Value.Evidence);
                     }
                     else
                     {
                         missing.Add(c.Key);
                     }
                 }
+                // Individual-only outputs have no aggregate row: combine the measured colonies conservatively
+                // instead of letting the last Experimental/Mixed row win, or leaving an aggregate value behind.
+                if (measuredEvidence.Count > 0)
+                    evidence = MetricEvidencePolicy.Combine(measuredEvidence);
             }
 
             var availability = targets == 0 ? MetricAvailability.NoApplicableColonies
@@ -101,12 +101,7 @@ public static class MetricStatusClassifier
                 : measured < targets ? MetricAvailability.SomeMeasuredColonies
                 : MetricAvailability.AllMeasuredColonies;
 
-            var verification = definition.Acquisition is not null && hasLegacy
-                ? MetricVerification.Legacy
-                : definition.ProviderId is not null || definition.Acquisition is not null && !definition.Published
-                    || evidence is MetricEvidence.Experimental or MetricEvidence.Mixed
-                    ? MetricVerification.Experimental
-                    : MetricVerification.Standard;
+            var verification = ClassifyVerification(definition, evidence);
 
             var recording = UnitRecordingState.NotRequired;
             if (definition.Acquisition is { } unit && !recordingByUnit.TryGetValue(unit, out recording))
@@ -118,6 +113,19 @@ public static class MetricStatusClassifier
 
         return results;
     }
+
+    /// <summary>
+    /// The single verification rule shared by the tab status list, the row visual state and the report coverage.
+    /// Legacy evidence wins over the other signals: an old save keeps its legacy label even when a provider now
+    /// supplies that metric, while newer Experimental/Mixed evidence still marks an unverified acquisition.
+    /// </summary>
+    public static MetricVerification ClassifyVerification(MetricDefinition definition, MetricEvidence evidence)
+        => definition.Acquisition is not null && evidence == MetricEvidence.UnknownLegacy
+            ? MetricVerification.Legacy
+            : definition.ProviderId is not null || definition.Acquisition is not null && !definition.Published
+                || evidence is MetricEvidence.Experimental or MetricEvidence.Mixed
+                ? MetricVerification.Experimental
+                : MetricVerification.Standard;
 
     public static bool IsPartial(MetricStatus status)
         => status.Availability == MetricAvailability.SomeMeasuredColonies
@@ -131,7 +139,5 @@ public static class MetricStatusClassifier
             || MetricAvailabilityPolicy.IsPeriodIncomplete(row);
 
     public static bool IsExperimental(NumericRow row)
-        => row.Definition.ProviderId is not null
-            || row.Definition.Acquisition is not null && !row.Definition.Published
-            || row.Value.Evidence is MetricEvidence.Experimental or MetricEvidence.Mixed;
+        => ClassifyVerification(row.Definition, row.Value.Evidence) == MetricVerification.Experimental;
 }

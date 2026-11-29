@@ -956,7 +956,7 @@ internal sealed class Dialog_ColonyChronicle : Window
             noticeLines = branch.BaseNoticeLines;
         }
 
-        var (emptyMessage, emptyWarning) = ResolveEmptyMessage(query);
+        var (emptyMessage, emptyWarning) = ResolveEmptyMessage(query, selectedKinds is not null);
 
         displayCache = new ChronicleDisplayCache(
             Branch: branch,
@@ -982,13 +982,13 @@ internal sealed class Dialog_ColonyChronicle : Window
         return false;
     }
 
-    private static (string Message, bool IsWarning) ResolveEmptyMessage(ChronicleFilterQuery query)
+    private static (string Message, bool IsWarning) ResolveEmptyMessage(ChronicleFilterQuery query, bool hasKindFilter)
     {
         if (query.DayRange.HasInvalidNumber)
             return ((string)"RWS_Chronicle_InvalidDayRange".Translate(), true);
         if (query.DayRange.IsReversed)
             return ((string)"RWS_Chronicle_ReversedDayRange".Translate(), true);
-        if (query.HasSearch || query.HasDayInput)
+        if (hasKindFilter || query.HasSearch || query.HasDayInput)
             return ((string)"RWS_Chronicle_NoFilterMatches".Translate(), false);
         return ((string)"RWS_Chronicle_Empty".Translate(), false);
     }

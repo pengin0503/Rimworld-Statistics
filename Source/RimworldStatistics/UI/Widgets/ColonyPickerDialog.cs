@@ -21,7 +21,8 @@ internal sealed class ColonyPickerDialog : Window
     private string? priorSearch;
     private Entry[] filtered = [];
     private IReadOnlyList<Entry> recent = [];
-    private string? priorRecentSignature;
+    private string?[]? priorRecentKeys;
+    private string? recentSearch;
     private Vector2 scroll;
 
     public ColonyPickerDialog(
@@ -159,18 +160,19 @@ internal sealed class ColonyPickerDialog : Window
     {
         var prefs = Dialog_RimworldStatistics.ActivePreferences;
         var keys = prefs.RecentColonyKeys;
-        var signature = search + "\u0000" + string.Join("\u0000", keys);
-        if (string.Equals(signature, priorRecentSignature, StringComparison.Ordinal))
+        var term = search.Trim();
+        // Keep the last key array instead of joining it into a signature on every IMGUI event.
+        if (priorRecentKeys is not null && string.Equals(recentSearch, term, StringComparison.Ordinal)
+            && keys.SequenceEqual(priorRecentKeys, StringComparer.Ordinal))
             return;
-        priorRecentSignature = signature;
-        var visible = RecentList.Visible(keys, allKeys);
-        var found = new List<Entry>(visible.Count);
-        foreach (var key in visible)
-        {
-            if (entryByKey.TryGetValue(key, out var entry))
-                found.Add(entry);
-        }
-        recent = found.ToArray();
+        recentSearch = term;
+        priorRecentKeys = keys.ToArray();
+        recent = RecentList.Visible(keys, allKeys)
+            .Where(key => entryByKey.TryGetValue(key, out var entry))
+            .Where(key => term.Length == 0 || ColonyPresentation.MatchesSearch(
+                entryByKey[key].Stats, preferences, Dialog_RimworldStatistics.UnnamedColonyFallback, term))
+            .Select(key => entryByKey[key])
+            .ToArray();
     }
 
     private static bool DrawEntryRow(Entry entry, float top, float width)

@@ -23,7 +23,8 @@ internal sealed class MetricPickerDialog : Window
     private string? priorSearch;
     private IReadOnlyList<MetricPickerChoice> filtered = [];
     private IReadOnlyList<MetricPickerChoice> recent = [];
-    private string? priorRecentSignature;
+    private string?[]? priorRecentKeys;
+    private string? recentSearch;
     private Vector2 scroll;
 
     public MetricPickerDialog(IReadOnlyList<MetricPickerChoice> all, Action<string> onPick, string? heading = null,
@@ -158,18 +159,19 @@ internal sealed class MetricPickerDialog : Window
     {
         var prefs = Dialog_RimworldStatistics.ActivePreferences;
         var keys = prefs.RecentMetricKeys;
-        var signature = search + "\u0000" + string.Join("\u0000", keys);
-        if (string.Equals(signature, priorRecentSignature, StringComparison.Ordinal))
+        var term = search.Trim();
+        // A bounded key array avoids rebuilding a joined signature on every IMGUI event.
+        if (priorRecentKeys is not null && string.Equals(recentSearch, term, StringComparison.Ordinal)
+            && keys.SequenceEqual(priorRecentKeys, StringComparer.Ordinal))
             return;
-        priorRecentSignature = signature;
-        var visible = RecentList.Visible(keys, allKeys);
-        var found = new List<MetricPickerChoice>(visible.Count);
-        foreach (var key in visible)
-        {
-            if (byKey.TryGetValue(key, out var choice))
-                found.Add(choice);
-        }
-        recent = found.ToArray();
+        recentSearch = term;
+        priorRecentKeys = keys.ToArray();
+        var query = SearchQuery.Parse(term);
+        recent = RecentList.Visible(keys, allKeys)
+            .Where(key => byKey.TryGetValue(key, out var choice))
+            .Where(key => term.Length == 0 || query.Matches(Candidates(byKey[key])))
+            .Select(key => byKey[key])
+            .ToList();
     }
 
     private bool DrawChoiceRow(MetricPickerChoice choice, float top, float width)

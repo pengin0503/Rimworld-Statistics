@@ -136,6 +136,11 @@ public sealed class Dialog_RimworldStatistics : Window
                 }
                 TooltipHandler.TipRegion(backRect, "RWS_InGame_BackToSummaryTip".Translate());
 
+                // The bar is drawn before the tab body reaches GetView (which the Import tab may skip entirely),
+                // so refresh the cached view first: otherwise the current-chronicle button stays disabled.
+                if (statusSession is not null)
+                    _ = GetView(statusSession);
+
                 var resolvedView = viewBuild.Failure is null ? viewBuild.Value : null;
                 var resolution = resolvedView is not null
                     ? InGameColonyAccess.Resolve(resolvedView, GameComponent_RimworldStatistics.CurrentOrNull?.campaignId)
@@ -582,6 +587,16 @@ public sealed class Dialog_RimworldStatistics : Window
         return ((DisplayDayFormat)prefs.DayFormat, prefs.NumberGrouping);
     }
 
+    /// <summary>A cache key for drawn text: a settings change must rebuild every tab's formatted rows.</summary>
+    internal readonly record struct DisplayOptionsStamp(DisplayDayFormat Format, bool Grouping)
+    {
+        internal static DisplayOptionsStamp Current()
+        {
+            var (format, grouping) = DisplayOptions();
+            return new(format, grouping);
+        }
+    }
+
     // The one localized "years and days" template, reused by every day value (PR-6a U10).
     internal static string YearsAndDaysText(string decimalDays, string years, string days)
         => (string)"RWS_DaysValue".Translate(decimalDays, years, days);
@@ -601,6 +616,14 @@ public sealed class Dialog_RimworldStatistics : Window
     }
 
     internal static string DaysWithYears(long ticks) => DaysValue(ticks);
+
+    /// <summary>The same day text as <see cref="DaysWithYears(long)"/> for a value already in days.</summary>
+    internal static string DaysValueFromDays(double days)
+    {
+        var (format, grouping) = DisplayOptions();
+        var text = DisplayFormat.DayCount(days, format, grouping, YearsAndDaysText);
+        return format == DisplayDayFormat.YearsAndDays ? text : (string)"RWS_Unit_Days".Translate(text);
+    }
 
     /// <summary>"1.6.4566 rev607" → "1.6"; distinct, in order.</summary>
     internal static string ShortVersions(IEnumerable<string> versions)

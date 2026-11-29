@@ -1401,7 +1401,10 @@ public sealed class ColonyChronicle
                 StartTick = prev.SaveTick,
                 EndTick = next.SaveTick,
                 EvidenceSource = primarySource,
-                Coverage = facts.Any(f => f.Coverage == MetricCoverage.Partial) ? MetricCoverage.Partial : MetricCoverage.Complete,
+                // An interval backed only by save/checkpoint snapshots must not claim continuous coverage.
+                Coverage = facts.Any(f => f.Coverage == MetricCoverage.Partial) ? MetricCoverage.Partial
+                    : facts.All(f => f.Coverage == MetricCoverage.SnapshotOnly) ? MetricCoverage.SnapshotOnly
+                    : MetricCoverage.Complete,
                 RelatedMetricKey = facts[0].MetricKey,
                 IntervalFacts = facts,
                 ParentSaveName = PrimaryFileName(prev),

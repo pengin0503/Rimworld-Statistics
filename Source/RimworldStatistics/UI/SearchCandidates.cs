@@ -38,6 +38,7 @@ internal static class SearchCandidates
 
         var extra = new List<string?>
         {
+            english,
             definition?.Key,
             definition?.StoredKey,
             definition?.LedgerIds,

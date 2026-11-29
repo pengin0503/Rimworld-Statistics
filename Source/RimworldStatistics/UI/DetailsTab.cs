@@ -42,7 +42,8 @@ public static class DetailsTab
 
     private sealed record Inputs(NumericView View, StatsResult Stats, bool PerColony, string? Colony, MetricCategory? Category, string Search,
         bool ByValue, bool Ascending, int ExpandedVersion, DetailsViewMode Mode, DetailsStatusFilter StatusFilter, bool GroupDerived,
-        MetricSourceFilter SourceFilter, bool HideZero, object? Language, string ColonyNameSignature);
+        MetricSourceFilter SourceFilter, bool HideZero, object? Language, string ColonyNameSignature,
+        Dialog_RimworldStatistics.DisplayOptionsStamp DisplayOptions);
 
     private readonly record struct PersistedState(DetailsViewMode ViewMode, bool PerColony, string? ColonyKey, MetricCategory? Category,
         string Search, bool ByValue, bool Ascending, DetailsStatusFilter StatusFilter, bool GroupDerived,
@@ -168,9 +169,10 @@ public static class DetailsTab
 
         var language = LanguageDatabase.activeLanguage;
         var colonyNameSig = ColonyPresentation.Signature(favorites);
+        var displayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
         if (!comparing)
         {
-            var inputs = new Inputs(numeric, view.Stats, perColony, colonyKey, category, search, byValue, ascending, expandedVersion, viewMode, statusFilter, groupDerived, sourceFilter, hideZero, language, colonyNameSig);
+            var inputs = new Inputs(numeric, view.Stats, perColony, colonyKey, category, search, byValue, ascending, expandedVersion, viewMode, statusFilter, groupDerived, sourceFilter, hideZero, language, colonyNameSig, displayOptions);
             if (builtFor != inputs)
             {
                 if (builtFor is { } previous && previous with { ExpandedVersion = inputs.ExpandedVersion } != inputs)
@@ -308,7 +310,8 @@ public static class DetailsTab
         }
         else
         {
-            var inputs = new Inputs(numeric, stats, perColony, colonyKey, category, search, byValue, ascending, expandedVersion, viewMode, statusFilter, groupDerived, sourceFilter, hideZero, language, ColonyPresentation.Signature(favoritePreferences));
+            var inputs = new Inputs(numeric, stats, perColony, colonyKey, category, search, byValue, ascending, expandedVersion, viewMode, statusFilter, groupDerived, sourceFilter, hideZero, language,
+                ColonyPresentation.Signature(favoritePreferences), Dialog_RimworldStatistics.DisplayOptionsStamp.Current());
             builtFor = inputs;
             SetLines(Build(inputs));
         }
@@ -613,17 +616,19 @@ public static class DetailsTab
     private static object? headerLanguage;
     private static bool headerByValue;
     private static bool headerAscending;
+    private static bool headerPerColony;
     private static string[]? cachedHeaders;
 
     private static void DrawHeader(Rect rect)
     {
         var lang = LanguageDatabase.activeLanguage;
         if (cachedHeaders is null || !ReferenceEquals(headerLanguage, lang)
-            || headerByValue != byValue || headerAscending != ascending)
+            || headerByValue != byValue || headerAscending != ascending || headerPerColony != perColony)
         {
             headerLanguage = lang;
             headerByValue = byValue;
             headerAscending = ascending;
+            headerPerColony = perColony;
             cachedHeaders =
             [
                 (string)"RWS_Details_Col_Name".Translate() + (!byValue ? (ascending ? " ▲" : " ▼") : ""),
@@ -817,14 +822,18 @@ public static class DetailsTab
         }
         // U21: every left-click area of a metric row already opens its chart (the star and triangle claim the rest),
         // so the calculation popover is offered through a right-click menu instead of stealing a left click.
-        if (line.MetricKey is { } calcKey && Mouse.IsOver(rect) && Input.GetMouseButtonDown(1)
-            && MetricRegistry.Find(calcKey) is { } calcDefinition)
+        // Only the MouseDown event opens the menu: IMGUI draws a row more than once per frame, and
+        // Input.GetMouseButtonDown(1) would open a FloatMenu for each of those events.
+        if (line.MetricKey is { } calcKey
+            && Event.current is { type: EventType.MouseDown, button: 1 } ev && rect.Contains(ev.mousePosition)
+            && (MetricLookup.Definition(view, calcKey) ?? MetricRegistry.Find(calcKey)) is { } calcDefinition)
         {
             var definition = calcDefinition;
             Find.WindowStack.Add(new FloatMenu(
             [
                 new FloatMenuOption((string)"RWS_Calc_Menu".Translate(), () => OpenCalculation(definition)),
             ]));
+            ev.Use();
         }
     }
 
@@ -1175,12 +1184,14 @@ public static class DetailsTab
     internal static string OverallTip(NumericRow row, StatsResult stats)
         => BuildTip(row, DefinitionLabel(row.Definition), true,
             new Inputs(NumericView.Empty, stats, false, null, null, "", false, true, 0,
-                DetailsViewMode.All, DetailsStatusFilter.All, true, MetricSourceFilter.All, false, null, ""), null);
+                DetailsViewMode.All, DetailsStatusFilter.All, true, MetricSourceFilter.All, false, null, "",
+                Dialog_RimworldStatistics.DisplayOptionsStamp.Current()), null);
 
     internal static string ColonyTip(NumericRow row, StatsResult stats, NumericColony? colony)
         => BuildTip(row, DefinitionLabel(row.Definition), true,
             new Inputs(NumericView.Empty, stats, true, colony?.Key, null, "", false, true, 0,
-                DetailsViewMode.All, DetailsStatusFilter.All, true, MetricSourceFilter.All, false, null, ""), colony);
+                DetailsViewMode.All, DetailsStatusFilter.All, true, MetricSourceFilter.All, false, null, "",
+                Dialog_RimworldStatistics.DisplayOptionsStamp.Current()), colony);
 
     internal static string DefinitionLabel(MetricDefinition d)
     {

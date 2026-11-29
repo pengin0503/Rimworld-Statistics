@@ -56,6 +56,7 @@ public static class ColoniesTab
     private static readonly float TotalColumnWeight = Columns.Sum(c => c.Width) + ExcludeWidth;
     private static ColumnPlan? columnPlan;
     private static object? tableLanguage;
+    private static Dialog_RimworldStatistics.DisplayOptionsStamp tableDisplayOptions;
     private static float tableWidth;
     private static string[] labels = [];
     private static ColumnSpec[] specs = [];
@@ -74,7 +75,8 @@ public static class ColoniesTab
     private static Vector2 scroll;
     private static Vector2 detailScroll;
     private static readonly StatsTable DetailTable = new(24f, new(180, 5), new(90, 2), new(68, 1), new(95, 1), new(95, 1));
-    private sealed record DetailCache(Colony Colony, SaveFileIndex? Files, object? Language, string[] Headers, string[][] Rows);
+    private sealed record DetailCache(Colony Colony, SaveFileIndex? Files, object? Language, string[] Headers, string[][] Rows,
+        Dialog_RimworldStatistics.DisplayOptionsStamp DisplayOptions);
     private static DetailCache? details;
 
     private sealed class TableCache(StatsView view, int sortColumn, bool ascending, string search, string nameSignature, int[] order)
@@ -113,9 +115,11 @@ public static class ColoniesTab
         }
 
         var language = LanguageDatabase.activeLanguage;
-        if (!ReferenceEquals(tableLanguage, language) || labels.Length == 0)
+        var displayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
+        if (!ReferenceEquals(tableLanguage, language) || tableDisplayOptions != displayOptions || labels.Length == 0)
         {
             tableLanguage = language;
+            tableDisplayOptions = displayOptions;
             labels = Columns.Select(c => (string)c.LabelKey.Translate()).Append((string)"RWS_Exclude".Translate()).ToArray();
             specs = Columns.Select((c, i) => new ColumnSpec(
                 Math.Max(MinTableWidth * c.Width / TotalColumnWeight, Text.CalcSize(labels[i] + " ▲").x + 8f), c.Width))
@@ -610,16 +614,18 @@ public static class ColoniesTab
         }
 
         var language = LanguageDatabase.activeLanguage;
+        var displayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
         if (details is not { } data || !ReferenceEquals(data.Colony, colony) || !ReferenceEquals(data.Files, files)
-            || !ReferenceEquals(data.Language, language))
-            details = data = BuildDetail(colony, files, language);
+            || !ReferenceEquals(data.Language, language) || data.DisplayOptions != displayOptions)
+            details = data = BuildDetail(colony, files, language, displayOptions);
         var tableTop = y + controls.Height + 4f;
         var tableRect = new Rect(inner.x, tableTop, inner.width, Math.Max(0f, inner.yMax - tableTop));
         if (tableRect.height > 0f)
             DetailTable.Draw(tableRect, ref detailScroll, data.Headers, data.Rows);
     }
 
-    private static DetailCache BuildDetail(Colony colony, SaveFileIndex? files, object? language)
+    private static DetailCache BuildDetail(Colony colony, SaveFileIndex? files, object? language,
+        Dialog_RimworldStatistics.DisplayOptionsStamp displayOptions)
     {
         var headers = new string[]
         {
@@ -646,6 +652,6 @@ public static class ColoniesTab
                 Dialog_RimworldStatistics.Dash,
             }))
             .ToArray();
-        return new DetailCache(colony, files, language, headers, lines);
+        return new DetailCache(colony, files, language, headers, lines, displayOptions);
     }
 }

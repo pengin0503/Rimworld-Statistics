@@ -26,6 +26,7 @@ internal sealed class Dialog_ColonyMetricHistory : Window
     private static readonly Color[] OverlayColors = [new(0.95f, 0.64f, 0.34f), new(0.65f, 0.8f, 0.42f)];
     private readonly Task<MetricHistory> pending;
     private string? historyNote;
+    private Dialog_RimworldStatistics.DisplayOptionsStamp textDisplayOptions;
     private MetricHistoryPoint[]? measured;
     private MetricHistoryPoint[]? visiblePrimaryMeasured;
     private IReadOnlyList<MetricHistoryPoint> slicedPrimaryPoints = [];
@@ -163,6 +164,13 @@ internal sealed class Dialog_ColonyMetricHistory : Window
             return;
 
         var contentWidth = Math.Max(1f, body.width - 16f);
+        var displayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
+        if (textDisplayOptions != displayOptions)
+        {
+            historyNote = null;
+            changeText = null;
+            textDisplayOptions = displayOptions;
+        }
         var note = historyNote ??= Describe(history, measured);
         var noteHeight = Text.CalcHeight(note, contentWidth);
         EnsureBoundsAndLegend(history, contentWidth);
@@ -194,7 +202,7 @@ internal sealed class Dialog_ColonyMetricHistory : Window
         var changeLines = ChangeText(history);
         // Room for three lines (an interval and a reason) is kept, so picking a reading does not move the chart under the mouse.
         var changeTextHeight = Math.Max(Text.CalcHeight(changeLines, contentWidth), Text.LineHeight * 3f);
-        var changeHeight = 31f + changeTextHeight + 6f;
+        var changeHeight = ChangeControlsHeight(contentWidth) + changeTextHeight + 6f;
         var controlsHeight = topControlsHeight + overlayRowHeight * overlayTracker.Entries.Count + zoomHeight + changeHeight;
         var vertical = HistoryLegendLayout.ResolveVertical(
             body.height - controlsHeight, noteHeight, legendHeight);
@@ -507,14 +515,23 @@ internal sealed class Dialog_ColonyMetricHistory : Window
         InvalidateOverlays();
     }
 
+    /// <summary>Reserved height for the comparison buttons; they wrap onto another row in narrow windows.</summary>
+    private static float ChangeControlsHeight(float width)
+    {
+        var controls = new ControlRow(new Rect(0f, 0f, width, 28f));
+        _ = controls.Next("RWS_Change_FirstLast".Translate(), 110f, Math.Max(110f, width));
+        _ = controls.Next("RWS_Change_Clear".Translate(), 110f, Math.Max(110f, width));
+        _ = controls.Next("RWS_Lineage_Open".Translate(), 110f, Math.Max(110f, width));
+        return controls.Height + 3f;
+    }
+
     /// <summary>The buttons and lines of the two-reading comparison (#307); returns the y below them.</summary>
     private float DrawChangeControls(MetricHistory history, float y, float width, string lines, float linesHeight)
     {
-        var x = 0f;
+        var controls = new ControlRow(new Rect(0f, y, width, 28f));
         bool Button(string label, string? tip, bool active)
         {
-            var rect = new Rect(x, y, Math.Min(Math.Max(110f, Text.CalcSize(label).x + 20f), Math.Max(0f, width - x)), 28f);
-            x = rect.xMax + 6f;
+            var rect = controls.Next(label, 110f, Math.Max(110f, width));
             var clicked = Widgets.ButtonText(rect, label.Truncate(Math.Max(0f, rect.width - 12f)), active: active);
             if (tip is not null)
                 TooltipHandler.TipRegion(rect, tip);
@@ -539,8 +556,9 @@ internal sealed class Dialog_ColonyMetricHistory : Window
         }
         if (Button("RWS_Lineage_Open".Translate(), "RWS_Lineage_OpenTip".Translate(), true))
             UiScopes.OpenOrReplaceWindow(new Dialog_ColonySaveLineage(view, colonyKey, null, definition.Key, scopeName));
-        Widgets.Label(new Rect(0f, y + 31f, width, linesHeight), lines);
-        return y + 31f + linesHeight + 6f;
+        var controlsHeight = controls.Height + 3f;
+        Widgets.Label(new Rect(0f, y + controlsHeight, width, linesHeight), lines);
+        return y + controlsHeight + linesHeight + 6f;
     }
 
     /// <summary>A click on a reading of this colony: the first of two, or the second, which shows the change.</summary>
@@ -810,10 +828,15 @@ internal sealed class Dialog_ColonyMetricHistory : Window
             }
             Text.Anchor = TextAnchor.MiddleCenter;
             var tickSteps = ticks.First == ticks.Last ? 0 : 4;
+            var tickSlot = plot.width / Math.Max(1, tickSteps);
             for (var i = 0; i <= tickSteps; i++)
             {
                 var tick = tickSteps == 0 ? ticks.First : ticks.First + (int)((ticks.Last - ticks.First) * (i / (double)tickSteps));
-                Widgets.Label(new Rect(X(tick) - 36f, plot.yMax + 3f, 72f, 22f), Dialog_RimworldStatistics.Days(tick));
+                var tickLabel = Dialog_RimworldStatistics.Days(tick);
+                // Years-and-days labels are wider than a fixed slot: measure, cap at the slot and truncate
+                // so a tick never wraps into the label below or overlaps its neighbours.
+                var tickWidth = Math.Min(tickSlot, Text.CalcSize(tickLabel).x + 8f);
+                Widgets.Label(new Rect(X(tick) - tickWidth / 2f, plot.yMax + 3f, tickWidth, 22f), tickLabel.Truncate(tickWidth));
             }
             Widgets.Label(new Rect(plot.x, plot.yMax + 23f, plot.width, 21f), "RWS_Col_Days".Translate());
         }
