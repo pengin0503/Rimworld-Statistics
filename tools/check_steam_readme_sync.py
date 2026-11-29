@@ -45,7 +45,8 @@ def check(root: Path) -> None:
     game = (about.findtext("supportedVersions/li") or "").strip()
     mod_version = (about.findtext("modVersion") or "").strip()
     harmony_url = about.find("modDependencies/li/steamWorkshopUrl")
-    harmony_id = re.search(r"(\d+)", harmony_url.text if harmony_url is not None else "")
+    harmony_text = harmony_url.text if harmony_url is not None else None
+    harmony_id = re.search(r"(\d+)", harmony_text or "")
     if not game or not mod_version or not harmony_id:
         raise ValueError("About.xml must declare supportedVersions/li, modVersion and a Harmony workshop id")
 

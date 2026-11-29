@@ -123,6 +123,28 @@ public sealed class ProfileDiagnosisTests
     }
 
     [Fact]
+    public void DescriptorWithNullKeyFields_DoesNotThrowAndYieldsMissingModDescriptor()
+    {
+        var profile = TestProfileBuilders.DiagnosisProfile();
+        profile.ModMetricDescriptors[0] = profile.ModMetricDescriptors[0] with
+        {
+            OwnerPackageId = null!,
+            FamilyId = null!,
+            MetricName = null!,
+        };
+
+        // Damaged JSON can produce nulls in non-nullable key fields. Diagnosis tolerates it: the unusable
+        // descriptor is not counted as a present key, so the stored mod.* metric is reported as missing.
+        var result = ProfileDiagnosis.Diagnose(profile, InstalledMods);
+
+        var finding = Assert.Single(result.Findings);
+        Assert.False(result.Ok);
+        Assert.Equal(ProfileDiagnosisCode.MissingModDescriptor, finding.Code);
+        Assert.Equal(ProfileFindingSeverity.Warning, finding.Severity);
+        Assert.Equal("mod.example.mod.production.widgets", finding.Subject);
+    }
+
+    [Fact]
     public void DuplicateColonyKey_YieldsDuplicateColonyKeyWarning()
     {
         var profile = TestProfileBuilders.DiagnosisProfile();
