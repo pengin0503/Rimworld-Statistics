@@ -41,6 +41,7 @@ internal static class RankingsTab
 
     private static StatsView? tableView;
     private static object? tableLanguage;
+    private static Dialog_RimworldStatistics.DisplayOptionsStamp tableDisplayOptions;
     private static string? tableKey;
     private static bool tableDescending;
     private static bool tableShowAll;
@@ -137,7 +138,7 @@ internal static class RankingsTab
                 var rateRect = emptyControls.Next(rateLabel, 110f, 195f);
                 if (Widgets.ButtonText(rateRect, rateLabel.Truncate(Math.Max(0f, rateRect.width - 12f))))
                     perDayMode = false;
-                DrawRateUnitButton(emptyControls);
+                DrawRateUnitButton(ref emptyControls);
             }
             Widgets.Label(new Rect(body.x, body.y + emptyControls.Height + 6f, body.width, Math.Max(0f, body.height - emptyControls.Height - 6f)),
                 "RWS_Rankings_NoMatches".Translate());
@@ -189,7 +190,7 @@ internal static class RankingsTab
         TooltipHandler.TipRegion(modeRect, "RWS_Rate_ModeToggleTip".Translate());
 
         if (perDayMode)
-            DrawRateUnitButton(controls);
+            DrawRateUnitButton(ref controls);
 
         var label = descending ? (string)"RWS_Rankings_Desc".Translate() : (string)"RWS_Rankings_Asc".Translate();
         var orderRect = controls.Next(label, 112f, 185f);
@@ -220,12 +221,15 @@ internal static class RankingsTab
         TooltipHandler.TipRegion(scatterRect, "RWS_Scatter_OpenTip".Translate());
 
         var nameSignature = ColonyPresentation.Signature(preferences);
+        var displayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
         if (!ReferenceEquals(tableView, view) || !ReferenceEquals(tableLanguage, lang)
+            || tableDisplayOptions != displayOptions
             || tableKey != selectedKey || tableDescending != descending || tableShowAll != showAll
             || tablePerDay != perDayMode || tableRateUnit != rateUnit || tableNameSignature != nameSignature)
         {
             tableView = view;
             tableLanguage = lang;
+            tableDisplayOptions = displayOptions;
             tableKey = selectedKey;
             tableDescending = descending;
             tableShowAll = showAll;
@@ -372,7 +376,7 @@ internal static class RankingsTab
     };
 
     /// <summary>U39: a FloatMenu button beside the mode toggle; only per-day rates have a unit choice.</summary>
-    private static void DrawRateUnitButton(ControlRow controls)
+    private static void DrawRateUnitButton(ref ControlRow controls)
     {
         var unitLabel = (string)"RWS_Rate_Unit".Translate(RateUnitLabel(rateUnit));
         var rect = controls.Next(unitLabel, 120f, 210f);

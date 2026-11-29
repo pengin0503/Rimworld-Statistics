@@ -209,7 +209,8 @@ internal static class CoverageTab
                 [new(340f, 5f), new(150f, 2f), new(180f, 3f), new(85f, 1f)], Math.Max(0, rect.width - 16f));
         }
         var tableWidth = tablePlan.TotalWidth;
-        var titleRect = new Rect(rect.x, start, rect.width, 27f);
+        // Match the scroll viewport: the header must not reach under the vertical scrollbar.
+        var titleRect = new Rect(rect.x, start, Math.Max(0f, rect.width - 16f), 27f);
         using (UiScopes.Group(titleRect))
         {
             DrawCells(new Rect(-scroll.x, 0f, tableWidth, 27f),

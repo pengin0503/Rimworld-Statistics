@@ -54,6 +54,7 @@ def check(languages: Path) -> None:
     english = read_language(languages / "English")
     english_defs = read_def_injected(languages / "English")
     reference_defs = english_defs or None
+    reference_name = "English" if english_defs else None
     checked_defs = len(english_defs)
     for name in sorted(actual):
         strings = read_language(languages / name)
@@ -71,15 +72,16 @@ def check(languages: Path) -> None:
         defs = read_def_injected(languages / name)
         if reference_defs is None:
             reference_defs = defs
+            reference_name = name
             checked_defs = len(defs)
         elif defs.keys() != reference_defs.keys():
             missing = sorted(reference_defs.keys() - defs.keys())
             extra = sorted(defs.keys() - reference_defs.keys())
             raise ValueError(f"{name} DefInjected: missing {missing}, extra {extra}")
         for key, value in defs.items():
-            # DefInjected strings can carry {N} placeholders too; the English entry is the contract.
+            # DefInjected strings can carry {N} placeholders too; the first available entry is the contract.
             if Counter(PLACEHOLDER.findall(value)) != Counter(PLACEHOLDER.findall(reference_defs[key])):
-                raise ValueError(f"{name}/DefInjected/{key}: format placeholders differ from English")
+                raise ValueError(f"{name}/DefInjected/{key}: format placeholders differ from {reference_name}")
             if "▁" in value or "\ufffd" in value:
                 raise ValueError(f"{name}/DefInjected/{key}: unexpected token or replacement character")
     print(f"{len(english)} translated keys and {checked_defs} DefInjected entries checked in {len(actual)} language folders")

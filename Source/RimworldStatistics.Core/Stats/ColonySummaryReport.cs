@@ -162,7 +162,7 @@ public sealed class ColonySummaryReport
             UnexplainedTraces = unexplainedTraces,
             RecoveredEndingCount = colony?.RecoveredEndings.Count ?? 0,
             HasDevOnlyEndings = stats.HasDevOnlyEndings,
-            LineageState = lineage?.SummaryLineage ?? CheckpointLineage.None,
+            LineageState = lineage?.SummaryLineage ?? numericColony?.Lineage ?? CheckpointLineage.None,
             LineageNodeCount = lineage?.Nodes.Count ?? 0,
             LineageBranchCount = lineage?.BranchPointCount ?? 0,
             LineageMissingParentCount = lineage?.MissingParentCount ?? 0,
@@ -392,7 +392,9 @@ public sealed class ColonySummaryReport
                 case MetricCoverage.NotApplicable: na++; break;
                 default: unknown++; break;
             }
-            if (row.Value.Known && row.Value.Evidence == MetricEvidence.Experimental)
+            // Count the same experimental rules as the status list and the Details rows: provider metrics and
+            // unpublished acquisitions are experimental even on a legacy UnknownLegacy reading.
+            if (row.Value.Known && MetricStatusClassifier.IsExperimental(row))
                 experimental++;
         }
         return new ColonyReportCoverageSummary(total, complete, snapshot, partial, unknown, na, experimental);

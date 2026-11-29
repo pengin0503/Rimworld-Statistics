@@ -47,7 +47,7 @@ class TranslationGlossaryTests(unittest.TestCase):
 
 
 class DefInjectedPlaceholderTests(unittest.TestCase):
-    def build_tree(self, root: Path, german_placeholder: bool) -> None:
+    def build_tree(self, root: Path, german_placeholder: bool, english_defs: bool = True) -> None:
         for language in sorted(formats.LANGUAGES):
             keyed = root / "Languages" / language / "Keyed"
             injected = root / "Languages" / language / "DefInjected" / "KeyBindingDef"
@@ -56,7 +56,9 @@ class DefInjectedPlaceholderTests(unittest.TestCase):
             (keyed / "RimworldStatistics.xml").write_text(
                 '<?xml version="1.0"?>\n<LanguageData><RWS_Retry>Retry {0}</RWS_Retry></LanguageData>\n',
                 encoding="utf-8")
-            value = "{0} toggle" if language == "English" or german_placeholder else "toggle"
+            if language == "English" and not english_defs:
+                continue
+            value = "{0} toggle" if language != "German" or german_placeholder else "toggle"
             (injected / "KeyBindings.xml").write_text(
                 '<?xml version="1.0"?>\n<LanguageData>'
                 f'<RWS_ToggleStatistics.label>{escape(value)}</RWS_ToggleStatistics.label>'
@@ -73,6 +75,13 @@ class DefInjectedPlaceholderTests(unittest.TestCase):
             root = Path(tmp)
             self.build_tree(root, german_placeholder=False)
             with self.assertRaisesRegex(ValueError, "DefInjected.*placeholders"):
+                formats.check(root / "Languages")
+
+    def test_fallback_reference_language_is_named_in_the_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.build_tree(root, german_placeholder=False, english_defs=False)
+            with self.assertRaisesRegex(ValueError, "German/DefInjected.*differ from ChineseSimplified"):
                 formats.check(root / "Languages")
 
 

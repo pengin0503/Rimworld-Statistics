@@ -52,11 +52,9 @@ public static class MetricVisualState
             return MetricVisualKind.NotApplicable;
         if (value.Coverage == MetricCoverage.Unknown)
             return MetricVisualKind.Missing;
-        if (value.Coverage == MetricCoverage.Partial)
+        if (value.Coverage == MetricCoverage.Partial || value.SinceTick is > 0)
             return MetricVisualKind.Partial;
-        if (definition.ProviderId is not null
-            || definition.Acquisition is not null && !definition.Published
-            || value.Evidence is MetricEvidence.Experimental or MetricEvidence.Mixed)
+        if (MetricStatusClassifier.ClassifyVerification(definition, value.Evidence) != MetricVerification.Standard)
             return MetricVisualKind.Experimental;
         return MetricVisualKind.Complete;
     }
@@ -72,7 +70,9 @@ public static class MetricVisualState
             return MetricVisualKind.Missing;
         if (MetricStatusClassifier.IsPartial(row))
             return MetricVisualKind.Partial;
-        if (MetricStatusClassifier.IsExperimental(row))
+        // Keep the visual marker for legacy acquisitions: once the row is filtered, its evidence no longer
+        // carries UnknownLegacy, but the definition still does.
+        if (MetricStatusClassifier.ClassifyVerification(row.Definition, row.Value.Evidence) != MetricVerification.Standard)
             return MetricVisualKind.Experimental;
         return MetricVisualKind.Complete;
     }

@@ -62,6 +62,7 @@ internal sealed class Dialog_MetricChart : Window
     private string? highlightedColonyKey;
     private string? cachedNameSignature;
     private object? cachedTextLanguage;
+    private Dialog_RimworldStatistics.DisplayOptionsStamp cachedDisplayOptions;
     private bool showBreakdown;
     private Vector2 scroll;
 
@@ -161,10 +162,13 @@ internal sealed class Dialog_MetricChart : Window
     {
         var language = LanguageDatabase.activeLanguage;
         var nameSig = ColonyPresentation.Signature(Dialog_RimworldStatistics.ActivePreferences);
-        if (cachedNameSignature != nameSig || !ReferenceEquals(cachedTextLanguage, language))
+        var displayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
+        if (cachedNameSignature != nameSig || !ReferenceEquals(cachedTextLanguage, language)
+            || cachedDisplayOptions != displayOptions)
         {
             cachedNameSignature = nameSig;
             cachedTextLanguage = language;
+            cachedDisplayOptions = displayOptions;
             Array.Clear(colony.Text);
             Array.Clear(allBreakdown.Text);
             if (!ReferenceEquals(activeBreakdown, allBreakdown))

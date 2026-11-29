@@ -737,7 +737,8 @@ internal sealed class Dialog_ColonySummaryReport : Window
         var coverageCardHeight = layout.CoverageCardHeight;
         var totalHeight = layout.TotalHeight;
 
-        var viewRect = new Rect(0f, 0f, innerWidth, totalHeight + 8f);
+        // The metric tables keep their minimum column widths: allow horizontal scrolling instead of clipping them.
+        var viewRect = new Rect(0f, 0f, Math.Max(innerWidth, tablePlan.TotalWidth), totalHeight + 8f);
         var viewTop = scroll.y;
         var viewBottom = scroll.y + outRect.height;
         using (UiScopes.ScrollView(outRect, ref scroll, viewRect))

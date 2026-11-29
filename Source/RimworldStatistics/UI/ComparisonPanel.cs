@@ -26,6 +26,7 @@ internal static class ComparisonPanel
     private static object? builtFilter;
     private static bool builtPerDay;
     private static object? language;
+    private static Dialog_RimworldStatistics.DisplayOptionsStamp builtDisplayOptions;
     private static string builtNameSignature = "";
     private static TableRow[] rows = [];
     private static Vector2 scroll;
@@ -110,10 +111,12 @@ internal static class ComparisonPanel
 
         var currentLanguage = LanguageDatabase.activeLanguage;
         var currentNameSignature = ColonyPresentation.Signature(preferences);
+        var currentDisplayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
         if (!ReferenceEquals(builtFor, current)
             || !Equals(builtFilter, filter)
             || builtPerDay != perDayMode
             || !ReferenceEquals(language, currentLanguage)
+            || builtDisplayOptions != currentDisplayOptions
             || builtNameSignature != currentNameSignature)
         {
             rows = Build(current, acceptDefinition, acceptStatus, perDayMode, preferences);
@@ -121,6 +124,7 @@ internal static class ComparisonPanel
             builtFilter = filter;
             builtPerDay = perDayMode;
             language = currentLanguage;
+            builtDisplayOptions = currentDisplayOptions;
             builtNameSignature = currentNameSignature;
         }
         if (rows.Length == 0)

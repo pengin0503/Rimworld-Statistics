@@ -67,6 +67,7 @@ public static class OverviewTab
     private static KeyValuePair<string, string>[] cachedColonyDisplayNames = [];
     private static ColonyMetricFavorite[] cachedFavoriteColonyMetrics = [];
     private static object? language;
+    private static Dialog_RimworldStatistics.DisplayOptionsStamp cachedDisplayOptions;
     private static Cell[] top = [];
     private static Cell[] bottom = [];
     private static Vector2 scroll;
@@ -78,7 +79,9 @@ public static class OverviewTab
         onSave = saveFavorites;
         activeScopeName = scopeName;
         var currentLanguage = LanguageDatabase.activeLanguage;
-        if (!ReferenceEquals(builtFor, view) || !ReferenceEquals(language, currentLanguage) || !FavoritesMatch(favoritePreferences))
+        var currentDisplayOptions = Dialog_RimworldStatistics.DisplayOptionsStamp.Current();
+        if (!ReferenceEquals(builtFor, view) || !ReferenceEquals(language, currentLanguage)
+            || cachedDisplayOptions != currentDisplayOptions || !FavoritesMatch(favoritePreferences))
         {
             (top, bottom) = Build(view);
             favoriteCells = BuildFavorites(view, favoritePreferences);
@@ -86,6 +89,7 @@ public static class OverviewTab
             colonyFavoriteCards = BuildColonyFavorites(view, favoritePreferences, resolvedColonyFavorites);
             builtFor = view;
             language = currentLanguage;
+            cachedDisplayOptions = currentDisplayOptions;
             CaptureFavoritesSnapshot(favoritePreferences);
         }
 
@@ -571,11 +575,12 @@ public static class OverviewTab
             if (BasicMetrics.Contains(key))
             {
                 var number = BasicMetrics.OverallValue(view.Stats, key);
+                var (_, grouping) = Dialog_RimworldStatistics.DisplayOptions();
                 var formatted = number is null ? Dialog_RimworldStatistics.Dash
                     : key == BasicMetrics.Days
-                        ? (string)"RWS_Unit_Days".Translate(number.Value.ToString("N1", CultureInfo.InvariantCulture))
+                        ? Dialog_RimworldStatistics.DaysValueFromDays(number.Value)
                         : key == BasicMetrics.RealPlayHours
-                            ? (string)"RWS_HoursValue".Translate(number.Value.ToString("N1", CultureInfo.InvariantCulture))
+                            ? (string)"RWS_HoursValue".Translate(DisplayFormat.Number(number.Value, 1, grouping))
                             : StatFormat.Group(number.Value);
                 return new FavoriteCell(key,
                     new Cell(BasicLabel(key), formatted, Basis(view), key, ShowStar: false));
