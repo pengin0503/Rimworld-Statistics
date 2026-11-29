@@ -520,7 +520,8 @@ public sealed class ExternalSdkMetricTests
 
         var countApi = Metric("by_room") with { HasBreakdown = true, OwnerDisplayName = "Hotel Expanded" };
         var sumApi = Metric("revenue_by_room", ApiEventMode.Sum) with { HasBreakdown = true, OwnerDisplayName = "Hotel Expanded", Unit = "Silver" };
-        var plainApi = Metric("plain_checkouts");
+        // Same acquisition unit: the optional owner title must agree with the other metrics of that family (#449).
+        var plainApi = Metric("plain_checkouts") with { OwnerDisplayName = "Hotel Expanded" };
         Assert.Equal(ApiRegistrationResult.Accepted, reg.Register(countApi, null));
         Assert.Equal(ApiRegistrationResult.Accepted, reg.Register(sumApi, null));
         Assert.Equal(ApiRegistrationResult.Accepted, reg.Register(plainApi, null));

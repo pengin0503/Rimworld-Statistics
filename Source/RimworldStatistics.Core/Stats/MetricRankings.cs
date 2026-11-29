@@ -69,7 +69,10 @@ public static class MetricRankings
         var fastest = ordered.Select(c => (c.Key, Days: c.CountedEndings.Where(e => e.Source == EndingSource.Live && e.TicksGame > 0)
                 .Select(e => (double?)(e.TicksGame / (double)StatFormat.TicksPerDay)).Min(), MetricCoverage.Complete))
             .Where(x => x.Days is not null).ToList();
-        yield return Extreme(Def(FastestEnding), fastest, max: false, fastest.Count);
+        // Every colony with a counted ending is a target: a trace or a zero-tick ending has no measured time, so it stays
+        // outside the candidates but must still weaken the output (#445).
+        var endingTargets = ordered.Count(c => Endings(c) > 0);
+        yield return Extreme(Def(FastestEnding), fastest, max: false, endingTargets);
 
         // R-008 / N1-F-003: one value per ending as v1 counts it, a (type, ordinal) of the colony; its counter is the smallest
         // stored with that ending's counted records. An ending without any stored counter is unknown, not 0.
@@ -99,16 +102,19 @@ public static class MetricRankings
         var byScenario = SplitSum(Def(TopScenario), ordered, c => c.Scenario, c => Endings(c));
         var top = byScenario.Breakdowns.Where(b => b.Value.Number > 0).ToList();
         var best = top.Count == 0 ? 0 : top.Max(b => b.Value.Number!.Value);
+        var tied = top.Where(b => b.Value.Number == best).Select(b => b.Breakdown).Order(Ord).ToArray();
         yield return new NumericRow
         {
             Definition = byScenario.Definition,
-            Value = top.Count == 0
-                ? new NumericValue { Number = 0, Coverage = byScenario.Value.Coverage }
-                : new NumericValue
-                {
-                    Number = best, Coverage = byScenario.Value.Coverage,
-                    Label = string.Join(" / ", top.Where(b => b.Value.Number == best).Select(b => b.Breakdown)),
-                },
+            Value = byScenario.Targets == 0
+                ? NumericValue.Unknown
+                : top.Count == 0
+                    ? new NumericValue { Number = 0, Coverage = byScenario.Value.Coverage }
+                    : new NumericValue
+                    {
+                        Number = best, Coverage = byScenario.Value.Coverage,
+                        Label = CrossColonyAggregator.TiedLabel(tied, key => key), LabelKeys = tied,
+                    },
             Targets = byScenario.Targets,
             Valid = byScenario.Valid,
             Breakdowns = byScenario.Breakdowns,
@@ -318,7 +324,7 @@ public static class MetricRankings
             var v = nets[i];
             if (v.Number is not { } n || !double.IsFinite(n) || v.SampleCount is not > 1)
                 return NumericValue.Unknown;
-            var y = (v.SampleCount.Value - 1) * HistoryMetricReader.TicksPerPoint / TicksPerYear;
+            var y = (double)(v.SampleCount.Value - 1) * HistoryMetricReader.TicksPerPoint / TicksPerYear;
             if (!double.IsFinite(y) || y <= 0)
                 continue;
             net += n;

@@ -62,12 +62,15 @@ public static class CrossColonyAggregator
             .Select(c => c.Row!.Value).ToList();
         if (measured.Count == 0)
             return Empty(definition, applicable.Count, colonies.Count);
+        var total = measured.Sum(v => v.Number!.Value);
+        if (!double.IsFinite(total))
+            return Empty(definition, applicable.Count, colonies.Count);
         return new NumericRow
         {
             Definition = definition, Targets = applicable.Count, Valid = measured.Count,
             Value = new NumericValue
             {
-                Number = measured.Sum(v => v.Number!.Value),
+                Number = total,
                 Coverage = Coverage(measured.Select(v => v.Coverage), measured.Count < applicable.Count),
                 Evidence = MetricEvidencePolicy.Combine(measured.Select(v => v.Evidence)),
             },

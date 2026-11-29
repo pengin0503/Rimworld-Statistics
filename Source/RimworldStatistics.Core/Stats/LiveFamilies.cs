@@ -123,7 +123,12 @@ public sealed class FamilyOutputContext
             StringComparer.Ordinal);
 
     /// <summary>A real sum (0 when nothing happened in the range).</summary>
-    public void PutSum(string acc, string key, double scale = 1) => Put(key, Value(real: (State.Peek(acc)?.Sum ?? 0) * scale));
+    public void PutSum(string acc, string key, double scale = 1)
+    {
+        var sum = (State.Peek(acc)?.Sum ?? 0) * scale;
+        // An overflowed accumulator is not a "not reached" threshold (#442).
+        Put(key, double.IsFinite(sum) ? Value(real: sum) : Value(coverage: MetricCoverage.Unknown));
+    }
 
     /// <summary>
     /// The extreme of the samples of an accumulator, scaled (e.g. ticks to days). No sample: not applicable (a duration with

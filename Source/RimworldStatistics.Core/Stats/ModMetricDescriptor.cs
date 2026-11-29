@@ -51,7 +51,8 @@ public sealed record ModMetricDescriptor
             && (RequiredDlc is null || ValidId(RequiredDlc, allowDot: true))
             && (RequiredPackages ?? Array.Empty<ModPackageRequirement>()).All(r =>
                 r is not null && ValidId(r.PackageId, allowDot: true) &&
-                ValidVersion(r.MinVersion) && ValidVersion(r.MaxVersionExclusive))
+                ValidVersion(r.MinVersion) && ValidVersion(r.MaxVersionExclusive) &&
+                ValidVersionRange(r.MinVersion, r.MaxVersionExclusive))
             && (RequiredDefNames ?? Array.Empty<string>()).All(s => ValidId(s, allowDot: true));
 
     /// <summary>
@@ -75,6 +76,10 @@ public sealed record ModMetricDescriptor
     }
 
     private static bool ValidVersion(string? value) => value is null || Version.TryParse(value, out _);
+
+    private static bool ValidVersionRange(string? min, string? maxExclusive)
+        => min is null || maxExclusive is null
+            || Version.Parse(min) < Version.Parse(maxExclusive);
 
     private static bool ValidId(string? value, bool allowDot)
         => !string.IsNullOrEmpty(value) && value.Length <= 128

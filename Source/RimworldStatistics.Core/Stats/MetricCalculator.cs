@@ -619,21 +619,32 @@ public static partial class MetricCalculator
     }
 
     internal static double? MeasuredNumber(MetricValue? value)
-        => value?.Coverage is null or MetricCoverage.Unknown or MetricCoverage.NotApplicable ? null : value.Number;
-
-    private static NumericValue From(MetricValue v, MetricObservation observation, MetricDefinition definition) => new()
     {
-        Number = MeasuredNumber(v),
-        Coverage = v.Coverage,
-        Evidence = EvidenceFor(observation, definition),
-        Numerator = v.Numerator,
-        Denominator = v.Denominator,
-        SampleCount = v.SampleCount,
-        SinceTick = v.SinceTick,
-        ThroughTick = v.ThroughTick ?? observation.SaveTick,
-        ModSetHash = observation.ModSetHash,
-        Gapless = Gapless(v, observation, definition),
-    };
+        var number = value?.Coverage is null or MetricCoverage.Unknown or MetricCoverage.NotApplicable ? null : value.Number;
+        // A non-finite reading is not a measurement (#442): it never becomes a known value or a compaction witness.
+        return number is { } n && double.IsFinite(n) ? n : null;
+    }
+
+    private static NumericValue From(MetricValue v, MetricObservation observation, MetricDefinition definition)
+    {
+        if (v.Number is { } n && !double.IsFinite(n)
+            || v.Numerator is { } numerator && !double.IsFinite(numerator)
+            || v.Denominator is { } denominator && !double.IsFinite(denominator))
+            return NumericValue.Unknown;
+        return new NumericValue
+        {
+            Number = MeasuredNumber(v),
+            Coverage = v.Coverage,
+            Evidence = EvidenceFor(observation, definition),
+            Numerator = v.Numerator,
+            Denominator = v.Denominator,
+            SampleCount = v.SampleCount,
+            SinceTick = v.SinceTick,
+            ThroughTick = v.ThroughTick ?? observation.SaveTick,
+            ModSetHash = observation.ModSetHash,
+            Gapless = Gapless(v, observation, definition),
+        };
+    }
 
     private static bool Gapless(MetricValue v, MetricObservation observation, MetricDefinition definition)
     {
@@ -793,6 +804,7 @@ public static partial class MetricCalculator
         var hasExtreme = false;
         double extreme = 0;
         var holder = "";
+        var holders = new List<string>();
         var weakest = MetricCoverage.Complete;
         var evidence = MetricEvidence.UnknownLegacy;
         var firstKnown = true;
@@ -838,19 +850,26 @@ public static partial class MetricCalculator
                 case OverallAggregation.Max or OverallAggregation.Min:
                     if (c.Value.Number is { } ev && double.IsFinite(ev))
                     {
-                        if (!hasExtreme || (maxMode ? ev > extreme : ev < extreme)
-                            || (ev == extreme && Ord.Compare(c.Key, holder) < 0))
+                        if (!hasExtreme || (maxMode ? ev > extreme : ev < extreme))
                         {
                             extreme = ev;
                             holder = c.Key;
                             hasExtreme = true;
+                            holders.Clear();
+                            holders.Add(c.Key);
+                        }
+                        else if (ev == extreme)
+                        {
+                            holders.Add(c.Key);
+                            if (Ord.Compare(c.Key, holder) < 0)
+                                holder = c.Key;
                         }
                     }
                     break;
             }
         }
 
-        NumericValue Result(double? number, string? colony = null, double? rNum = null, double? rDen = null)
+        NumericValue Result(double? number, string? colony = null, IReadOnlyList<string>? holderKeys = null, double? rNum = null, double? rDen = null)
         {
             if (knownCount == 0)
                 return NumericValue.Unknown;
@@ -859,7 +878,7 @@ public static partial class MetricCalculator
             {
                 Number = number, Coverage = coverage,
                 Evidence = evidence,
-                ColonyKey = colony, Numerator = rNum, Denominator = rDen,
+                ColonyKey = colony, HolderKeys = holderKeys, Numerator = rNum, Denominator = rDen,
             };
         }
 
@@ -884,7 +903,7 @@ public static partial class MetricCalculator
                 }
                 break;
             case OverallAggregation.Max or OverallAggregation.Min:
-                value = !hasExtreme ? Result(null) : Result(extreme, holder);
+                value = !hasExtreme ? Result(null) : Result(extreme, holder, holders.Order(Ord).ToArray());
                 break;
             default:
                 value = NumericValue.Unknown;

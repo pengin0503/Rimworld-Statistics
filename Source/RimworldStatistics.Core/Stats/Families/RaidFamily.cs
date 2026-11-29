@@ -139,8 +139,11 @@ public static class RaidFamily
         seq.N = (seq.N ?? 0) + 1;
         var id = Id(seq.N.Value);
         var factionBucket = string.IsNullOrWhiteSpace(a.FactionDef) ? MetricKeys.UnknownBucket : a.FactionDef;
+        // One pawn id may be reported twice by the arrival's pawn list. The raid's size and its tracked members must be the
+        // same set, or a fully wiped raid keeps dead < size forever (#444).
+        var pawns = a.PawnIds.Distinct(StringComparer.Ordinal).ToList();
         s.Gap(Arrivals, tick);
-        s.Observe(Pawns, a.PawnIds.Count);
+        s.Observe(Pawns, pawns.Count);
         s.Observe(Points, a.Points);
         s.Count(Modes);
         s.CountBy(Modes, a.ArrivalMode ?? MetricKeys.UnknownBucket);
@@ -152,20 +155,20 @@ public static class RaidFamily
         if (a.ArrivalMode is { } mode && DropModes.Contains(mode))
             s.Count(Drop);
 
-        if (a.PawnIds.Count == 0)
+        if (pawns.Count == 0)
             return;
         // Past the cap the raid is not tracked at all (its outcome outputs are partial, Build), rather than half-tracked.
         if (!s.Track(Start, id, tick))
             return;
         s.Track(Alive, id, 0);
-        s.Track(Size, id, a.PawnIds.Count);
+        s.Track(Size, id, pawns.Count);
         s.Track(Dead, id, 0);
         s.Track(Killed, id, 0);
         s.Track(Flags, id, 0);
         s.Track(MapOf, id, MapCode(s, a.MapId));
         s.Track(FactionOf, id, FactionCode(s, factionBucket));
         var alive = 0;
-        foreach (var pawn in a.PawnIds.Distinct(StringComparer.Ordinal))
+        foreach (var pawn in pawns)
             if (s.Track(Member, pawn, seq.N.Value))
                 alive++;
         s.Track(Alive, id, alive);
@@ -286,7 +289,7 @@ public static class RaidFamily
         const double Days = 1.0 / StatFormat.TicksPerDay;
         var s = c.State;
         var pawns = s.Peek(Pawns);
-        c.Put(PawnsMax, pawns?.Max is { } pm ? c.Value(integer: (long)pm, samples: (int)(pawns.N ?? 0)) : c.Value(coverage: MetricCoverage.NotApplicable));
+        c.Put(PawnsMax, pawns?.Max is { } pm ? c.Value(integer: UtcTime.ClampToInt64(pm), samples: UtcTime.ClampToInt32(pawns.N ?? 0)) : c.Value(coverage: MetricCoverage.NotApplicable));
         var modes = s.Peek(Modes);
         c.PutBreakdown(ByArrivalMode, c.Counts(modes), c.Value(integer: modes?.N ?? 0, partial: modes?.Overflow == true));
         c.PutBreakdown(ByFaction, c.Counts(s.Peek(Factions)), c.Value(integer: s.Peek(Modes)?.N ?? 0));
@@ -294,7 +297,7 @@ public static class RaidFamily
         c.PutMean(Arrivals, MeanGap, Days);
         c.PutFirstDay(Arrivals, FirstDay);
         var kills = s.Peek(RaidKills);
-        c.Put(KillsMax, kills?.Max is { } km ? c.Value(integer: (long)km, samples: (int)(kills.N ?? 0)) : c.Value(coverage: MetricCoverage.NotApplicable));
+        c.Put(KillsMax, kills?.Max is { } km ? c.Value(integer: UtcTime.ClampToInt64(km), samples: UtcTime.ClampToInt32(kills.N ?? 0)) : c.Value(coverage: MetricCoverage.NotApplicable));
         c.PutCount(Infestation, Infestations);
         c.PutCount(Cluster, MechClusters);
         c.PutCount(Manhunter, Manhunters);

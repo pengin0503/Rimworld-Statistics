@@ -39,7 +39,7 @@ Breakdown event metrics (v1.2+: `ApiMetricKind.Event`, `HasBreakdown = true`, su
 
 Save snapshots (`ApiMetricKind.SaveSnapshot`) use an O(1) or bounded detached `Func<double?>`, called only after a successful game save, returning `null` for unavailable or a finite value within `[-1e12, 1e12]` (**never pretend unknown is 0**). Throwing or out-of-range data disables only that acquisition unit for the session. Do not capture or retain game objects, guest names, pawn IDs or per-person histories.
 
-For both modes, choose `Category`, `Unit`, `Overall`, `Selection` from the existing P1 enums using exact case-sensitive member names (numeric strings are rejected). `Unit="Ranking"` and `Selection="ObservationMaxByBreakdown"` are reserved/prohibited in external registrations. Set `MinimumOwnerVersion`/`MaximumOwnerVersionExclusive` and optionally `RequiredPackages` if source-level API compatibility has been audited; unknown versions fail closed. `RequiredDlc` is a package ID. Only numerical aggregates and minimal owner/provider-version metadata are stored.
+For both modes, choose `Category`, `Unit`, `Overall`, `Selection` from the existing P1 enums using exact case-sensitive member names (numeric strings are rejected). `Overall="Ranking"` and `Selection="ObservationMaxByBreakdown"` are reserved/prohibited in external registrations. Set `MinimumOwnerVersion`/`MaximumOwnerVersionExclusive` and optionally `RequiredPackages` if source-level API compatibility has been audited; unknown versions fail closed. `RequiredDlc` is a package ID. Only numerical aggregates and minimal owner/provider-version metadata are stored.
 
 ## Recording, opt-in and historical data
 

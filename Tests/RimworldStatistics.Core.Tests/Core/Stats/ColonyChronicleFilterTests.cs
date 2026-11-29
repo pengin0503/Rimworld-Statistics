@@ -315,7 +315,8 @@ public sealed class ColonyChronicleFilterTests
         Assert.Single(onA.Rows);
         Assert.Equal("author.modA/StarDrive", onA.Rows[0].ResearchDefKey);
         Assert.Empty(onA.UndatedTraces);
-        Assert.Equal(1, onA.HiddenUndatedTraceCountByDayRange);
+        // The Ship trace does not match "Drive", so it is not counted as hidden (#448).
+        Assert.Equal(0, onA.HiddenUndatedTraceCountByDayRange);
 
         // Switching to Branch B with the same active query finds nothing for "Drive", then searching "Drill" finds Branch B's research.
         var sameQueryOnB = ColonyChronicleFilter.Apply(preparedB.Entries, preparedB.Traces, activeQuery);

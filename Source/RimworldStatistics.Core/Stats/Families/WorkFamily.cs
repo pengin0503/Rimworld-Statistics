@@ -168,20 +168,20 @@ public static class WorkFamily
     {
         var s = c.State;
         var harvest = s.Peek(Harvest);
-        c.Put(HarvestUnits, c.Value(integer: (long)(harvest?.Sum ?? 0)));
-        c.PutBreakdown(HarvestByCrop, c.Counts(harvest), c.Value(integer: (long)(harvest?.Sum ?? 0), partial: harvest?.Overflow == true));
+        c.Put(HarvestUnits, c.Value(integer: UtcTime.ClampToInt64(harvest?.Sum ?? 0)));
+        c.PutBreakdown(HarvestByCrop, c.Counts(harvest), c.Value(integer: UtcTime.ClampToInt64(harvest?.Sum ?? 0), partial: harvest?.Overflow == true));
         var crops = harvest?.By?.Where(kv => kv.Key != MetricKeys.UnknownBucket).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
         PutTopOf(c, crops, harvest?.Overflow == true, TopCrop);
         c.PutTop(HarvestByWorker, BestHarvester);
         c.PutCompletePeriodPeak(HarvestByYear, HarvestYearPeak, StatFormat.TicksPerDay * StatFormat.DaysPerYear);
         c.PutCount(Fails, HarvestFailures);
-        c.Put(MiningUnits, c.Value(integer: (long)(s.Peek(Mine)?.Sum ?? 0)));
+        c.Put(MiningUnits, c.Value(integer: UtcTime.ClampToInt64(s.Peek(Mine)?.Sum ?? 0)));
         c.PutTop(MineByWorker, BestMiner);
 
         var craft = s.Peek(Craft);
         c.Put(CraftedUnits, c.Value(integer: craft?.N ?? 0));
         c.PutBreakdown(QualityBreakdown, c.Counts(craft), c.Value(integer: craft?.N ?? 0, partial: craft?.Overflow == true));
-        long Q(string q) => craft?.By != null && craft.By.TryGetValue(q, out var v) ? (long)v : 0;
+        long Q(string q) => craft?.By != null && craft.By.TryGetValue(q, out var v) ? UtcTime.ClampToInt64(v) : 0;
         c.Put(Legendary, c.Value(integer: Q("Legendary")));
         c.Put(Masterwork, c.Value(integer: Q("Masterwork")));
         var best = Qualities.Select((q, i) => (q, i)).Where(x => Q(x.q) > 0).Select(x => (int?)x.i).Max();
@@ -228,9 +228,18 @@ public static class WorkFamily
             c.Put(key, c.Value(coverage: MetricCoverage.NotApplicable));
             return;
         }
-        var best = by.Values.Max();
-        var holders = by.Where(kv => kv.Value == best).Select(kv => kv.Key).Order(StringComparer.Ordinal)
-            .ToDictionary(k => k, _ => c.Value(integer: (long)Math.Round(best), partial: overflow), StringComparer.Ordinal);
-        c.PutBreakdown(key, holders, c.Value(integer: (long)Math.Round(best), partial: overflow));
+        var measured = by.Where(kv => double.IsFinite(kv.Value))
+            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        if (measured.Count == 0)
+        {
+            c.Put(key, c.Value(coverage: MetricCoverage.Unknown));
+            return;
+        }
+        var partial = overflow || measured.Count != by.Count;
+        var best = measured.Values.Max();
+        var amount = UtcTime.ClampToInt64(Math.Round(best));
+        var holders = measured.Where(kv => kv.Value == best).Select(kv => kv.Key).Order(StringComparer.Ordinal)
+            .ToDictionary(k => k, _ => c.Value(integer: amount, partial: partial), StringComparer.Ordinal);
+        c.PutBreakdown(key, holders, c.Value(integer: amount, partial: partial));
     }
 }

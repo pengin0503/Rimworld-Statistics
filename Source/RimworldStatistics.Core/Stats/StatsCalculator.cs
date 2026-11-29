@@ -166,7 +166,7 @@ public static class StatsCalculator
             counts[t] = Math.Max(counts.GetValueOrDefault(t), 1);   // a trace means "at least once"
 
         // Spec §4.1 / §4.4 departed.
-        var maxLaunched = Math.Max(MaxOf(v => v.ColonistsLaunched), colony.Endings.Select(e => Math.Max(0, e.LaunchedTotalAfter)).DefaultIfEmpty(0).Max());
+        var maxLaunched = Math.Max(MaxOf(v => v.ColonistsLaunched), countedEvents.Select(e => Math.Max(0, e.LaunchedTotalAfter)).DefaultIfEmpty(0).Max());
         long departed;
         if (options.IncludeDevMode)
         {
@@ -175,7 +175,9 @@ public static class StatsCalculator
         else
         {
             var normalSum = pairs.Where(g => g.Any(e => !e.DevMode)).Sum(g => g.Where(e => !e.DevMode).Max(e => Math.Max(0L, e.Departed)));
-            var devDepartures = pairs.Where(g => g.Any(e => e.DevMode)).Sum(g => g.Where(e => e.DevMode).Max(e => Math.Max(0L, e.Departed)));
+            // A group with a normal record is counted in normalSum below; only a genuinely dev-only group's departure is an
+            // extra that has to come off the launched counter (#445).
+            var devDepartures = pairs.Where(g => g.All(e => e.DevMode)).Sum(g => g.Where(e => e.DevMode).Max(e => Math.Max(0L, e.Departed)));
             departed = Math.Max(Math.Max(0, maxLaunched - devDepartures), normalSum);
         }
 

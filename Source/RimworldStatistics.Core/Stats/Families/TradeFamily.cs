@@ -132,6 +132,7 @@ public static class TradeFamily
         c.Put(BoughtDefs, c.Value(integer: s.Peek(Bought)?.By?.Count ?? 0, partial: s.Peek(Bought)?.Overflow == true));
         var partners = s.Peek(Partners);
         var known = partners?.By?.Keys.Count(k => k != MetricKeys.UnknownBucket) ?? 0;
-        c.PutBreakdown(PartnerFactionDefs, c.Counts(partners), c.Value(integer: known, partial: partners?.Overflow == true));
+        c.PutBreakdown(PartnerFactionDefs, c.Counts(partners), c.Value(integer: known,
+            partial: partners?.Overflow == true || partners?.By?.ContainsKey(MetricKeys.UnknownBucket) == true));
     }
 }
