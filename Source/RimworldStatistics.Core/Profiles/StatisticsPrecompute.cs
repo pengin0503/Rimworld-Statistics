@@ -32,7 +32,8 @@ public static class StatisticsPrecompute
 /// <summary>
 /// When to precompute (main thread, polled). A target is built once it has stayed the same for <see cref="QuietPeriod"/>
 /// while nothing else runs, so a burst of record changes costs one build, not one per change; it is not built again,
-/// even after a failure, until something in it changes.
+/// even after a failure, until something in it changes. A build cut short by a foreground read is the exception: it was
+/// never finished, so the same target is tried again after the next quiet period.
 /// </summary>
 public sealed class PrecomputeSchedule
 {
@@ -63,6 +64,12 @@ public sealed class PrecomputeSchedule
     public void Reset()
     {
         _seen = null;
+        _attempted = null;
+    }
+
+    /// <summary>A foreground read preempted the build: the same target was never finished and may be tried again.</summary>
+    public void Retry()
+    {
         _attempted = null;
     }
 }
@@ -107,12 +114,21 @@ public sealed class StatisticsPrecomputer : IDisposable
         Exception? failure = null;
         if (_job is { IsCompleted: true } done)
         {
+            var cancelled = false;
             if (done.IsFaulted && done.Exception is { } aggregate)
             {
                 var flattened = aggregate.Flatten();
                 if (!flattened.InnerExceptions.All(static e => e is OperationCanceledException))
                     failure = flattened.InnerExceptions.Count == 1 ? flattened.InnerExceptions[0] : flattened;
+                else
+                    cancelled = true;
             }
+            else if (done.IsCanceled)
+                cancelled = true;
+            // Stop() cancels our own token and resets the schedule. A preemption cancels the view token inside
+            // ProfileSession instead: the build ended early with no profile change, so allow the same target again.
+            if (cancelled && _cts?.IsCancellationRequested == false)
+                _schedule.Retry();
             _job = null;
             _cts?.Dispose();
             _cts = null;

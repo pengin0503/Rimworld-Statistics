@@ -135,7 +135,9 @@ public sealed class GameComponent_RimworldStatistics : GameComponent
         catch (Exception e)
         {
             Fail("LoadedGame", e);
-            if (identity is not null && LiveMetrics.Accumulator is null)
+            // The failure may have happened before ReadIdentity: live totals must still resume. Only the checkpoint
+            // observation needs an identity, so ResumeNumeric simply skips that part when there is none.
+            if (LiveMetrics.Accumulator is null)
                 _ = ResumeNumeric(identity);
         }
     }
@@ -144,14 +146,14 @@ public sealed class GameComponent_RimworldStatistics : GameComponent
     /// Restores the numeric totals from the loaded checkpoint and returns that checkpoint's observation, so a save written
     /// successfully but never confirmed (its postfix did not run) is recovered with the v1 registration of this load.
     /// </summary>
-    private MetricObservation? ResumeNumeric(ColonyIdentity identity)
+    private MetricObservation? ResumeNumeric(ColonyIdentity? identity)
     {
         try
         {
             var acc = LiveMetrics.Resume(_game, numericStatistics);
-            return acc.Loaded is { } loaded && acc.LoadedJson is { } json
-                ? CheckpointMetrics.ToObservation(loaded, json, identity, LiveStateReader.GameVersion, LiveMetrics.ActiveDlcIds())
-                : null;
+            if (identity is null || acc.Loaded is not { } loaded || acc.LoadedJson is not { } json)
+                return null;
+            return CheckpointMetrics.ToObservation(loaded, json, identity, LiveStateReader.GameVersion, LiveMetrics.ActiveDlcIds());
         }
         catch (Exception e)
         {

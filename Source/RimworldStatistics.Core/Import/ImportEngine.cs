@@ -281,6 +281,7 @@ public sealed class ImportEngine
                     continue;   // deleted since the folder was listed
                 }
                 var countedRead = false;
+                var countedFailed = false;
                 (long Size, DateTime Time)? identity = null;
                 try
                 {
@@ -322,7 +323,10 @@ public sealed class ImportEngine
                     read++;
                     countedRead = true;
                     if (obs.Status == ObservationStatus.Error)
+                    {
                         failed++;
+                        countedFailed = true;
+                    }
                     if (forced)
                     {
                         // A save that holds what its record was read from is not written at all, so a re-check of
@@ -370,7 +374,8 @@ public sealed class ImportEngine
                     // SaveReader does not throw by contract; if anything else does, record this file as failed and go on.
                     if (!countedRead)
                         read++;
-                    failed++;
+                    if (!countedFailed)
+                        failed++;
                     var error = new SaveObservation
                     {
                         FileName = name, ReaderVersion = SaveReader.Version, Status = ObservationStatus.Error,
@@ -426,12 +431,13 @@ public sealed class ImportEngine
         }
 
         // Spec §6.3: write when the import completes; a cancelled run still keeps what it read.
+        // Only a completed full scan is a full-folder timestamp. A cancelled run and a single-file
+        // re-check must not make a no-op mutation (which invalidates every cached view either way).
         var completed = !cancelled;
-        session.Mutate(p =>
-        {
-            if (completed)
-                p.ImportState.LastScanUtc = DateTime.UtcNow;
-        }, SaveMode.Background);
+        if (completed && singleFileName is null)
+            session.Mutate(p => p.ImportState.LastScanUtc = _timeProvider.GetUtcNow().UtcDateTime, SaveMode.Background);
+        else
+            session.QueueSave();
         if (completed)
             progress?.Report(new ImportProgress(files.Count, done, failed, null));
 

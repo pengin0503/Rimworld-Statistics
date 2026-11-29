@@ -202,7 +202,8 @@ public sealed class ImportEngineSelectionTests
 
         var result = RunSingle(saves, s, "a.rws");
         Assert.Equal((1, 1, 0), (result.Read, result.Unchanged, result.Replaced));
-        Assert.Equal(1, s.Revision - revision);   // only the last-scan time
+        // A single-file re-check is not a full scan: nothing was recorded, so LastScanUtc and the view revision stay put.
+        Assert.Equal(revision, s.Revision);
     }
 
     [Fact]
