@@ -73,31 +73,9 @@ internal static class OutcomeMetric
     }
 
     internal static void Transpile(Harmony harmony, MethodBase original, Type observer, string transpiler)
-    {
-        var method = AccessTools.DeclaredMethod(observer, transpiler);
-        try { harmony.Patch(original, transpiler: new HarmonyMethod(method)); }
-        catch
-        {
-            harmony.Unpatch(original, method);
-            throw;
-        }
-    }
+        => new ScopedHarmonyPatcher(harmony).Patch(original, observer, transpiler: transpiler);
 
     internal static void Patch(Harmony harmony, MethodBase original, Type observer,
         string? prefix = "Before", string postfix = "After")
-    {
-        try
-        {
-            harmony.Patch(original,
-                prefix: prefix is null ? null : new HarmonyMethod(observer, prefix),
-                postfix: new HarmonyMethod(observer, postfix));
-        }
-        catch
-        {
-            if (prefix is not null)
-                harmony.Unpatch(original, AccessTools.DeclaredMethod(observer, prefix));
-            harmony.Unpatch(original, AccessTools.DeclaredMethod(observer, postfix));
-            throw;
-        }
-    }
+        => new ScopedHarmonyPatcher(harmony).Patch(original, observer, prefix: prefix, postfix: postfix);
 }

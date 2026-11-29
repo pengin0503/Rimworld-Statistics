@@ -27,6 +27,13 @@ public sealed class CreditsContext
     /// <summary>The royal-ascent style quest ending was recorded when the colonists left.</summary>
     public void NoteQuestEndingRecorded() => _questEndingRecorded = true;
 
+    /// <summary>
+    /// Reinstates the quest-ending flag after a load that happened while its countdown was still running: the save's
+    /// lineage already holds the ending, but <see cref="Reset"/> cleared the in-memory flag. Without this the credits
+    /// would record the same ending a second time as <see cref="EndingType.Other"/>.
+    /// </summary>
+    public void RestoreQuestEndingRecorded() => _questEndingRecorded = true;
+
     public bool ConsumeQuestEndingRecorded()
     {
         var was = _questEndingRecorded;

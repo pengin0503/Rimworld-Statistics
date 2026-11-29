@@ -85,10 +85,12 @@ internal static class SauOrderHook
         }
     }
 
-    private static void AfterOrder(object __instance)
+    private static void AfterOrder(object __instance, bool __runOriginal)
     {
         var bound = active;
-        if (bound is null || !SauHostClient.IsConnected || Find.TickManager is null)
+        if (!__runOriginal || bound is null || !SauHostClient.IsConnected || Find.TickManager is null ||
+            Current.ProgramState != ProgramState.Playing || Scribe.mode != LoadSaveMode.Inactive ||
+            !MetricGates.IsRecording(Unit))
             return;
         try
         {

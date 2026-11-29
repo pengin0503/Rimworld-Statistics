@@ -97,6 +97,11 @@ public static class CountdownEndedPatch
     private static readonly FieldInfo? ShipRoot = AccessTools.Field(typeof(ShipCountdown), ShipRootField);
     private static readonly FieldInfo? CustomLaunchString = AccessTools.Field(typeof(ShipCountdown), CustomLaunchStringField);
 
+    /// <summary>True while the running countdown is a quest ending (royal ascent), not a ship launch.</summary>
+    internal static bool QuestCountdownRunning()
+        => ShipRoot is not null && CustomLaunchString is not null && ShipRoot.GetValue(null) is null &&
+           CustomLaunchString.GetValue(null) is string text && text.Length > 0;
+
     public static void Prefix()
         => EndingPatches.Guard(typeof(CountdownEndedPatch), () =>
         {

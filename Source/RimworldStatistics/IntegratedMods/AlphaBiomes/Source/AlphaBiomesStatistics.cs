@@ -105,7 +105,7 @@ internal static class AlphaBiomesStatistics
         var patcher = new ScopedHarmonyPatcher(harmony);
         patcher.Patch(produce, typeof(AlphaBiomesStatistics),
             prefix: nameof(BeforeProduce), postfix: nameof(AfterProduce), finalizer: nameof(FinishProduce));
-        patcher.Patch(place, typeof(AlphaBiomesStatistics), postfix: nameof(AfterPlace));
+        patcher.Patch(place, typeof(AlphaBiomesStatistics), prefix: nameof(ObservePlacement));
     }
 
     private static bool CanObserveDrill() => OptionalTransitionCallSite.Observing(DrillUnit);
@@ -134,20 +134,25 @@ internal static class AlphaBiomesStatistics
         }
     }
 
-    private static void AfterPlace(Thing __0, bool __result)
+    /// <summary>
+    /// Counts the quantity GenPlace actually places, not the source stack: a stack absorbed into an existing one is
+    /// destroyed (stackCount == 0), while the placement callback reports the number that reached the map.
+    /// </summary>
+    private static void ObservePlacement(Thing __0, Map __2, ref Action<Thing, int>? __4)
     {
-        if (!__result || activeDrill is not { } scope || __0?.def is null)
+        if (!CanObserveDrill() || activeDrill is not { } scope || __0 is null || __2 is null ||
+            !ReferenceEquals(scope.Building.Map, __2))
             return;
 
-        try
+        var existing = __4;
+        __4 = (thing, placed) =>
         {
-            var count = Math.Max(1, __0.stackCount);
-            scope.Produced[__0.def] = scope.Produced.GetValueOrDefault(__0.def) + count;
-        }
-        catch (Exception e)
-        {
-            LiveMetrics.Fail(DrillUnit, e);
-        }
+            existing?.Invoke(thing, placed);
+            if (placed <= 0 || !ReferenceEquals(thing, __0) || !ReferenceEquals(activeDrill, scope) ||
+                thing.def is null)
+                return;
+            scope.Produced[thing.def] = scope.Produced.GetValueOrDefault(thing.def) + placed;
+        };
     }
 
     private static void AfterProduce(bool __runOriginal, DrillScope? __state)

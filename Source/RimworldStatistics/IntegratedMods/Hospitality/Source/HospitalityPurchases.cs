@@ -21,7 +21,8 @@ internal static class HospitalityPurchases
         if (!StatisticsApi.TryGetHost(1, 1, out var host) || host is null)
             return;
         var driver = AccessTools.TypeByName("Hospitality.JobDriver_BuyItem");
-        if (driver is null || !typeof(JobDriver).IsAssignableFrom(driver))
+        if (driver is null || !string.Equals(driver.Assembly.GetName().Name, "Hospitality", StringComparison.Ordinal) ||
+            !typeof(JobDriver).IsAssignableFrom(driver))
             return;
         var target = AccessTools.DeclaredMethod(driver, "BuyThing", [typeof(Toil)]);
         if (target is null || target.IsStatic || target.ReturnType != typeof(void))
@@ -34,7 +35,7 @@ internal static class HospitalityPurchases
         if (unitsConnected || silverConnected)
             ExternalSdkHost.Instance.IntegratedHooks.Defer(Unit, () =>
             {
-                new Harmony("pengin0503.rws.hospitality.trade").Patch(target,
+                new ScopedHarmonyPatcher(new Harmony("pengin0503.rws.hospitality.trade")).Patch(target,
                     prefix: new HarmonyMethod(typeof(HospitalityPurchases), nameof(Before)),
                     postfix: new HarmonyMethod(typeof(HospitalityPurchases), nameof(After)));
                 return true;
@@ -71,7 +72,7 @@ internal static class HospitalityPurchases
             return;
         try
         {
-            var guest = __0.actor;
+            var guest = __0?.actor;
             if (guest is null || guest != __instance.pawn || GameFacts.IsPlayerFaction(guest.Faction) ||
                 guest.MapHeld is not { IsPlayerHome: true } || guest.CurJob is not { } job ||
                 job.targetA.Thing?.def is not { } item || item == ThingDefOf.Silver ||

@@ -54,17 +54,27 @@ internal static class PopularOutcomes
     private static void BeforeBoost(MapComponent __instance, IntVec3 __0, out (Plant? Plant, float Growth) __state)
     {
         __state = default;
-        if (OutcomeMetric.Observing(Farming) && __instance.map is { IsPlayerHome: true } map &&
-            __0.InBounds(map) && __0.GetPlant(map) is { } plant)
-            __state = (plant, plant.Growth);
+        if (!OutcomeMetric.Observing(Farming))
+            return;
+        try
+        {
+            if (__instance.map is { IsPlayerHome: true } map && __0.InBounds(map) && __0.GetPlant(map) is { } plant)
+                __state = (plant, plant.Growth);
+        }
+        catch (Exception error) { LiveMetrics.Fail(Farming, error); }
     }
 
     private static void AfterBoost(bool __runOriginal, (Plant? Plant, float Growth) __state)
     {
-        if (__runOriginal && __state.Plant is { Spawned: true } plant && OutcomeMetric.Observing(Farming) &&
+        if (!__runOriginal || __state.Plant is not { Spawned: true } plant || !OutcomeMetric.Observing(Farming))
+            return;
+        try
+        {
             // Clamp ripeness because the upstream method can add growth to a mature plant.
-            PopularOutcomeRules.GrowthApplied(__state.Growth, plant.Growth))
-            OutcomeMetric.Record(Farming, plant.def, breakdown: true);
+            if (PopularOutcomeRules.GrowthApplied(__state.Growth, plant.Growth))
+                OutcomeMetric.Record(Farming, plant.def, breakdown: true);
+        }
+        catch (Exception error) { LiveMetrics.Fail(Farming, error); }
     }
 
     private static void InstallHospital(Harmony harmony)
@@ -115,8 +125,12 @@ internal static class PopularOutcomes
         catch (Exception error) { LiveMetrics.Fail(Events, error); }
 
         condition.End();
-        if (owner is not null && !owner.ActiveConditions.Contains(condition))
-            OutcomeMetric.Record(Events, condition.def, breakdown: true);
+        try
+        {
+            if (owner is not null && !owner.ActiveConditions.Contains(condition))
+                OutcomeMetric.Record(Events, condition.def, breakdown: true);
+        }
+        catch (Exception error) { LiveMetrics.Fail(Events, error); }
     }
 
     private static void InstallDryads(Harmony harmony)
@@ -147,18 +161,26 @@ internal static class PopularOutcomes
     private static Thing SpawnDryad(Thing thing, IntVec3 cell, Map map, WipeMode mode)
     {
         var spawned = GenSpawn.Spawn(thing, cell, map, mode);
-        if (spawned is Pawn { Dead: false, Spawned: true } pawn && GameFacts.IsPlayer(pawn) &&
-            pawn.Map == map && map.IsPlayerHome && OutcomeMetric.Observing(Dryads))
-            OutcomeMetric.Record(Dryads, pawn.kindDef, breakdown: true);
+        try
+        {
+            if (spawned is Pawn { Dead: false, Spawned: true } pawn && GameFacts.IsPlayer(pawn) &&
+                pawn.Map == map && map.IsPlayerHome && OutcomeMetric.Observing(Dryads))
+                OutcomeMetric.Record(Dryads, pawn.kindDef, breakdown: true);
+        }
+        catch (Exception error) { LiveMetrics.Fail(Dryads, error); }
         return spawned;
     }
 
     private static Thing ReturnArchon(Thing thing, IntVec3 cell, Map map, WipeMode mode)
     {
         var spawned = GenSpawn.Spawn(thing, cell, map, mode);
-        if (spawned is Pawn { Dead: false, Spawned: true } pawn && GameFacts.IsPlayer(pawn) &&
-            pawn.Map == map && map.IsPlayerHome && OutcomeMetric.Observing(Archon))
-            OutcomeMetric.Record(Archon);
+        try
+        {
+            if (spawned is Pawn { Dead: false, Spawned: true } pawn && GameFacts.IsPlayer(pawn) &&
+                pawn.Map == map && map.IsPlayerHome && OutcomeMetric.Observing(Archon))
+                OutcomeMetric.Record(Archon);
+        }
+        catch (Exception error) { LiveMetrics.Fail(Archon, error); }
         return spawned;
     }
 

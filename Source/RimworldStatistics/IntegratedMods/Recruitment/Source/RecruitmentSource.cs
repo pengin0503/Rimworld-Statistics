@@ -83,9 +83,11 @@ internal static class RecruitmentSource
         }
     }
 
-    private static void AfterDriveCreated(object __result)
+    private static void AfterDriveCreated(object __result, bool __runOriginal)
     {
-        if (__result is null || !RecruitmentSdk.EventsConnected ||
+        if (!__runOriginal || __result is null || !RecruitmentSdk.EventsConnected ||
+            Current.ProgramState != ProgramState.Playing || Scribe.mode != LoadSaveMode.Inactive ||
+            !MetricGates.IsRecording("mod.pengin0503.recruitment.requestsaddon") ||
             getReturnedDriveId is null || getPaidSilver is null || getApplicantCount is null)
             return;
         try
@@ -100,7 +102,12 @@ internal static class RecruitmentSource
             RecruitmentSdk.RecordEvent(record.Value.Id, record.Value.PaidSilver,
                 record.Value.RolledApplicants);
         }
-        catch (Exception) { RecruitmentSdk.InvalidEvent(); }
+        catch (Exception e)
+        {
+            Log.WarningOnce($"[RimworldStatistics] Recruitment event failed ({e.GetType().Name}): {e.Message}",
+                "RWS.recruitment.event".GetHashCode());
+            RecruitmentSdk.InvalidEvent();
+        }
     }
 
     internal static double? CaptureActive()

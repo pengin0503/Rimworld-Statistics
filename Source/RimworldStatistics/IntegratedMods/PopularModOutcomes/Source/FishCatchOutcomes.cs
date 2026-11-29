@@ -50,10 +50,14 @@ internal static class FishCatchOutcomes
     private static Thing SpawningCatch(Thing thing, IntVec3 cell, Map map, WipeMode mode, JobDriver driver)
     {
         var result = GenSpawn.Spawn(thing, cell, map, mode);
-        if (ReferenceEquals(thing, result) && result.Spawned && result.Map == map && GameFacts.IsColonyWorker(driver.pawn) &&
-            OutcomeMetric.Observing(Unit))
-            OutcomeMetric.Record(Unit, result.def, breakdown: true, amount: result.stackCount,
-                prisonerWork: GameFacts.IsPrisonerWorker(driver.pawn));
+        try
+        {
+            if (ReferenceEquals(thing, result) && result.Spawned && result.Map == map &&
+                GameFacts.IsColonyWorker(driver.pawn) && OutcomeMetric.Observing(Unit))
+                OutcomeMetric.Record(Unit, result.def, breakdown: true, amount: result.stackCount,
+                    prisonerWork: GameFacts.IsPrisonerWorker(driver.pawn));
+        }
+        catch (Exception error) { LiveMetrics.Fail(Unit, error); }
         return result;
     }
 }

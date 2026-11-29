@@ -224,9 +224,9 @@ internal static class VqeDroneFactoryStatistics
         hatching = __state;
     }
 
-    private static void AfterSpawnHatchedPawn(Pawn __0, Thing __1, bool __result)
+    private static void AfterSpawnHatchedPawn(Pawn __0, Thing __1, bool __result, bool __runOriginal)
     {
-        if (!__result || hatching is not { } scope ||
+        if (!__runOriginal || !__result || hatching is not { } scope ||
             !ReferenceEquals(scope.Egg, __1) || !CanObserve(HatchUnit))
             return;
         scope.NewPawn = __0;

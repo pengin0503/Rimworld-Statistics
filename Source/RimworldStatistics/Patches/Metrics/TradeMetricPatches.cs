@@ -116,13 +116,27 @@ public static class RelationKindMetricPatch
 [HarmonyPatch(typeof(FactionDialogMaker), "CallForAid")]
 public static class CallForAidMetricPatch
 {
-    public static void Prefix(Faction faction)
+    public static void Prefix(Faction faction, out int? __state)
     {
+        __state = null;
         if (!LiveMetrics.IsRecordingUnit(DiplomacyFamily.Name))
             return;
         try
         {
             if (faction != null)
+                __state = faction.PlayerGoodwill;
+        }
+        catch (Exception e) { LiveMetrics.Fail(DiplomacyFamily.Name, e); }
+    }
+
+    public static void Postfix(Faction faction, bool __runOriginal, int? __state)
+    {
+        if (!__runOriginal || __state is not int before || !LiveMetrics.IsRecordingUnit(DiplomacyFamily.Name))
+            return;
+        try
+        {
+            // CallForAid pays for the friendly raid with goodwill: a suppressed or failed call changes nothing.
+            if (faction != null && faction.PlayerGoodwill < before)
                 GameFacts.Record(DiplomacyFamily.Name, DiplomacyFamily.AidRequested);
         }
         catch (Exception e) { LiveMetrics.Fail(DiplomacyFamily.Name, e); }

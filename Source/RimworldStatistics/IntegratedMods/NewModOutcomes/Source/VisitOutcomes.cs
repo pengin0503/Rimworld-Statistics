@@ -122,8 +122,10 @@ internal static class VisitOutcomes
 
     private static void RecordCamp()
     {
-        if (OutcomeMetric.Observing(Camp))
-            OutcomeMetric.Record(Camp);
+        if (!OutcomeMetric.Observing(Camp))
+            return;
+        try { OutcomeMetric.Record(Camp); }
+        catch (Exception error) { LiveMetrics.Fail(Camp, error); }
     }
 
     private static void FailCamp(Exception error)
