@@ -56,6 +56,12 @@ public sealed class Profile
     [JsonConverter(typeof(MetricObservationsConverter))]
     public List<MetricObservation> MetricObservations { get; set; } = new();
 
+    /// <summary>
+    /// User-owned memo/tags per stable colony key (T2-E-1). Optional and additive: older profiles have no field, so they
+    /// load with an empty list. Declared last so the serializer keeps importState adjacent to modMetricDescriptors.
+    /// </summary>
+    public List<ColonyMemoEntry> ColonyMemoTags { get; set; } = new();
+
     [JsonIgnore]
     public List<MetricObservation> PendingCheckpointArchive { get; } = new();
 
