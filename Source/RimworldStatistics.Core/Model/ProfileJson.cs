@@ -143,6 +143,16 @@ public static class ProfileJson
                 a.FileName ??= "";
             m.Metrics ??= new Dictionary<string, MetricEntry>(StringComparer.Ordinal);
         }
+
+        // T2-E-1: absent in every older profile; missing/null members get the same defaults as a new entry. Values that
+        // are present are kept exactly as read — validation reports over-limit data, it never trims or drops it here.
+        p.ColonyMemoTags = Clean(p.ColonyMemoTags);
+        foreach (var entry in p.ColonyMemoTags)
+        {
+            entry.Key ??= "";
+            entry.Memo ??= "";
+            entry.Tags = Clean(entry.Tags);
+        }
     }
 
     private static ColonyIdentity Normalize(ColonyIdentity? id)
